@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhilin.community.mapper.CommentsMapper">
+    <select id="selectAllCommentsAndReplies" resultType="RemarksResponse">
+        SELECT
+            ROW_NUMBER() OVER (ORDER BY combined.release_date) AS id,
+            combined.kind, combined.content, combined.release_date, combined.likes, combined.user_id,
+            combined.chat_number, combined.nickname, combined.post_id, combined.parent_comment_id, combined.parent_reply_id
+        FROM (
+            SELECT 'comment' AS kind,
+                   comments.content, comments.release_date, comments.likes, comments.user_id,
+                   users.chat_number, info.nickname, comments.post_id,
+                   NULL AS parent_comment_id,
+                   NULL AS parent_reply_id
+            FROM comments
+            INNER JOIN information info ON comments.user_id = info.user_id
+            INNER JOIN users ON comments.user_id = users.user_id
+
+            UNION ALL
+
+            SELECT 'reply' AS kind,
+                   replies.content, replies.release_date, replies.likes, replies.user_id,
+                   users.chat_number, info.nickname, replies.post_id,
+                   replies.parent_comment_id, replies.parent_reply_id
+            FROM replies
+            INNER JOIN information info ON replies.user_id = info.user_id
+            INNER JOIN users ON replies.user_id = users.user_id
+        ) AS combined
+        <where>
+            <if test="nickname != null and nickname != ''">
+                AND nickname LIKE CONCAT('%', #{nickname}, '%')
+            </if>
+            <if test="kind != null and kind != ''">
+                AND kind = #{kind}
+            </if>
+            <if test="postId != null">
+                AND post_id = #{postId}
+            </if>
+            <if test="content != null and content != ''">
+                AND content LIKE CONCAT('%', #{content}, '%')
+            </if>
+        </where>
+        ORDER BY combined.release_date DESC
+    </select>
+</mapper>

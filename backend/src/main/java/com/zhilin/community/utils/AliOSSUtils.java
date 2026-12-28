@@ -1,0 +1,109 @@
+package com.zhilin.community.utils;
+
+import com.aliyun.oss.OSS;
+import com.aliyun.oss.OSSClientBuilder;
+import com.zhilin.community.exception.BusinessException;
+import com.zhilin.community.pojo.properties.AliOSSProperties;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class AliOSSUtils {
+
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".gif", ".webp"
+    );
+
+    private final AliOSSProperties aliOSSProperties;
+
+    @Value("${app.upload.local-dir:uploads}")
+    private String localUploadDir;
+
+    @Value("${app.upload.public-base-url:http://localhost:8080}")
+    private String publicBaseUrl;
+
+    public String upload(MultipartFile multipartFile) throws IOException {
+        if (multipartFile == null || multipartFile.isEmpty()) {
+            throw new BusinessException("INVALID_FILE", "上传文件不能为空");
+        }
+
+        String originalFilename = multipartFile.getOriginalFilename();
+        String extension = extractExtension(originalFilename);
+        if (!ALLOWED_EXTENSIONS.contains(extension)) {
+            throw new BusinessException("UNSUPPORTED_FILE_TYPE", "仅支持 JPG/PNG/GIF/WEBP 格式图片");
+        }
+
+        String generatedName = UUID.randomUUID() + extension;
+        if (isOssConfigured()) {
+            return uploadToAliOss(multipartFile, "image/" + generatedName);
+        }
+        return saveToLocalStorage(multipartFile, generatedName);
+    }
+
+    private boolean isOssConfigured() {
+        return StringUtils.hasText(aliOSSProperties.getEndpoint())
+                && StringUtils.hasText(aliOSSProperties.getAccessKeyId())
+                && StringUtils.hasText(aliOSSProperties.getAccessKeySecret())
+                && StringUtils.hasText(aliOSSProperties.getBucketName())
+                && !aliOSSProperties.getAccessKeyId().startsWith("your_");
+    }
+
+    private String uploadToAliOss(MultipartFile multipartFile, String objectName) throws IOException {
+        String endpoint = aliOSSProperties.getEndpoint();
+        String bucketName = aliOSSProperties.getBucketName();
+        OSS ossClient = new OSSClientBuilder().build(
+                endpoint,
+                aliOSSProperties.getAccessKeyId(),
+                aliOSSProperties.getAccessKeySecret()
+        );
+        try (InputStream inputStream = multipartFile.getInputStream()) {
+            ossClient.putObject(bucketName, objectName, inputStream);
+            String[] parts = endpoint.split("//", 2);
+            String scheme = parts.length == 2 ? parts[0] : "https:";
+            String host = parts.length == 2 ? parts[1] : endpoint;
+            return scheme + "//" + bucketName + "." + host + "/" + objectName;
+        } finally {
+            ossClient.shutdown();
+        }
+    }
+
+    private String saveToLocalStorage(MultipartFile multipartFile, String generatedName) throws IOException {
+        Path uploadRoot = Paths.get(localUploadDir).toAbsolutePath().normalize();
+        Files.createDirectories(uploadRoot);
+        Path target = uploadRoot.resolve(generatedName).normalize();
+        try (InputStream inputStream = multipartFile.getInputStream()) {
+            Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        String base = publicBaseUrl.endsWith("/") ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1) : publicBaseUrl;
+        String url = base + "/uploads/" + generatedName;
+        log.info("未配置阿里云OSS，图片已保存到本地存储: {}", url);
+        return url;
+    }
+
+    private String extractExtension(String filename) {
+        if (!StringUtils.hasText(filename)) {
+            return ".png";
+        }
+        int dotIndex = filename.lastIndexOf('.');
+        if (dotIndex < 0 || dotIndex == filename.length() - 1) {
+            return "";
+        }
+        return filename.substring(dotIndex).toLowerCase(Locale.ROOT);
+    }
+}

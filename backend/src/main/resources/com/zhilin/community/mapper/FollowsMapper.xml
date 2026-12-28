@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhilin.community.mapper.FollowsMapper">
+    <select id="getFollowingData" resultType="FollowingData" parameterType="int">
+        SELECT U.user_id, I.nickname, I.avatar_url, I.briefing, I.following, I.followers,
+               IF(F2.follower_id IS NOT NULL, 'true', 'false') AS is_mutual,
+               'true' AS is_following
+        FROM userfollows F
+        JOIN users U ON F.followed_id = U.user_id
+        JOIN information I ON U.user_id = I.user_id
+        LEFT JOIN userfollows F2
+            ON F2.follower_id = F.followed_id
+            AND F2.followed_id = F.follower_id
+        WHERE F.follower_id = #{userId}
+        ORDER BY F.created_at DESC
+    </select>
+
+    <select id="getFansData" resultType="FollowingData" parameterType="int">
+        SELECT U.user_id, I.nickname, I.avatar_url, I.briefing, I.following, I.followers,
+               IF(F2.follower_id IS NOT NULL, 'true', 'false') AS is_mutual,
+               IF(F2.follower_id IS NOT NULL, 'true', 'false') AS is_following
+        FROM userfollows F
+        JOIN users U ON F.follower_id = U.user_id
+        JOIN information I ON U.user_id = I.user_id
+        LEFT JOIN userfollows F2
+            ON F2.follower_id = F.followed_id
+            AND F2.followed_id = F.follower_id
+        WHERE F.followed_id = #{userId}
+        ORDER BY F.created_at DESC
+    </select>
+
+    <insert id="addFollowData">
+        INSERT IGNORE INTO userfollows(follower_id, followed_id, created_at)
+        VALUES(#{followerId}, #{followedId}, CURRENT_TIMESTAMP)
+    </insert>
+
+    <delete id="removeFollowData">
+        DELETE FROM userfollows
+        WHERE follower_id = #{followerId}
+          AND followed_id = #{followedId}
+    </delete>
+
+    <update id="updateFollowing">
+        UPDATE information
+        SET following = GREATEST(0, following + #{delta})
+        WHERE user_id = #{followerId}
+    </update>
+
+    <update id="updateFans">
+        UPDATE information
+        SET followers = GREATEST(0, followers + #{delta})
+        WHERE user_id = #{followedId}
+    </update>
+</mapper>

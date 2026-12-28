@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhilin.community.mapper.PostMapper">
+    <resultMap id="postResponseMap" type="PostResponse">
+        <id property="postId" column="post_id"/>
+        <result property="content" column="content"/>
+        <result property="releaseDate" column="release_date"/>
+        <result property="likes" column="likes"/>
+        <result property="liked" column="liked"/>
+        <result property="comments" column="comments"/>
+        <result property="stars" column="stars"/>
+        <result property="stared" column="stared"/>
+        <result property="collectionTime" column="collection_time"/>
+
+        <result property="userId" column="user_id"/>
+        <result property="chatNumber" column="chat_number"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="briefing" column="briefing"/>
+        <result property="following" column="following"/>
+        <result property="followers" column="followers"/>
+        <result property="isFollowing" column="isFollowing"/>
+        <result property="images" column="images"
+                typeHandler="com.zhilin.community.handler.JsonArrayTypeHandler"/>
+    </resultMap>
+
+    <select id="selectFollowedPosts" resultMap="postResponseMap">
+        SELECT
+            posts.*,
+            info.nickname,
+            info.avatar_url,
+            info.briefing,
+            info.following,
+            info.followers,
+            'true' AS isFollowing,
+            IF(likes.user_id IS NOT NULL, 'true', 'false') AS liked,
+            IF(stars.user_id IS NOT NULL, 'true', 'false') AS stared
+        FROM posts
+        INNER JOIN information info ON posts.user_id = info.user_id
+        LEFT JOIN likes
+            ON likes.target_id = posts.post_id
+            AND likes.target_type = 'post'
+            AND likes.user_id = #{userId}
+        LEFT JOIN stars
+            ON stars.post_id = posts.post_id
+            AND stars.user_id = #{userId}
+        WHERE (posts.user_id IN (SELECT followed_id FROM userfollows WHERE follower_id = #{userId}))
+           OR posts.user_id = #{userId}
+        ORDER BY posts.release_date DESC
+    </select>
+
+    <select id="selectPostById" resultMap="postResponseMap">
+        SELECT posts.*, info.nickname, info.avatar_url, info.briefing, info.following, info.followers
+        FROM posts
+        INNER JOIN information info ON posts.user_id = info.user_id
+        WHERE posts.post_id = #{postId}
+    </select>
+
+    <insert id="insertPost" parameterType="Post" useGeneratedKeys="true" keyProperty="postId">
+        INSERT INTO posts(content, images, release_date, likes, comments, stars, user_id)
+        VALUES(#{content},
+               #{images, typeHandler=com.zhilin.community.handler.JsonArrayTypeHandler},
+               #{releaseDate}, #{likes}, #{comments}, #{stars}, #{userId})
+    </insert>
+
+    <select id="selectHotPosts" resultMap="postResponseMap">
+        SELECT
+            posts.*,
+            info.nickname,
+            info.avatar_url,
+            info.briefing,
+            info.following,
+            info.followers,
+            EXISTS (
+                SELECT 1 FROM userfollows
+                WHERE followed_id = posts.user_id
+                <if test="userId != null">
+                    AND follower_id = #{userId}
+                </if>
+                <if test="userId == null">
+                    AND 1 = 0
+                </if>
+            ) AS isFollowing,
+            CASE
+                WHEN #{userId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM likes
+                    WHERE target_id = posts.post_id
+                      AND target_type = 'post'
+                      AND user_id = #{userId}
+                )
+            END AS liked,
+            CASE
+                WHEN #{userId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM stars
+                    WHERE post_id = posts.post_id
+                      AND user_id = #{userId}
+                )
+            END AS stared,
+            (posts.likes * 2 + posts.comments + posts.stars * 3) AS hot_score
+        FROM posts
+        INNER JOIN information info ON posts.user_id = info.user_id
+        ORDER BY hot_score DESC, posts.release_date DESC
+    </select>
+
+    <select id="selectPostsList" resultMap="postResponseMap">
+        SELECT posts.*, users.chat_number, info.nickname
+        FROM posts
+        INNER JOIN information info ON posts.user_id = info.user_id
+        INNER JOIN users ON posts.user_id = users.user_id
+        <where>
+            <if test="nickname != null and nickname != ''">
+                AND info.nickname LIKE CONCAT('%', #{nickname}, '%')
+            </if>
+            <if test="content != null and content != ''">
+                AND posts.content LIKE CONCAT('%', #{content}, '%')
+            </if>
+            <if test="startTime != null and endTime != null">
+                AND posts.release_date BETWEEN #{startTime} AND #{endTime}
+            </if>
+        </where>
+        ORDER BY posts.post_id ASC
+    </select>
+
+    <select id="selectPostsListByUserId" resultMap="postResponseMap">
+        SELECT * FROM posts
+        WHERE user_id = #{userId}
+        ORDER BY release_date DESC
+    </select>
+
+    <select id="selectCollectionsPostList" resultMap="postResponseMap">
+        SELECT
+            p.*,
+            info.nickname,
+            s.starred_at AS collection_time,
+            IF(l.user_id IS NOT NULL, 'true', 'false') AS liked,
+            'true' AS stared
+        FROM stars s
+        INNER JOIN posts p ON s.post_id = p.post_id
+        INNER JOIN information info ON p.user_id = info.user_id
+        LEFT JOIN likes l
+            ON l.target_id = p.post_id
+            AND l.target_type = 'post'
+            AND l.user_id = #{userId}
+        WHERE s.user_id = #{userId}
+        ORDER BY s.starred_at DESC
+    </select>
+</mapper>

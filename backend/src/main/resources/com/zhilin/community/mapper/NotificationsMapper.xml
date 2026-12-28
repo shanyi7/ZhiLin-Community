@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhilin.community.mapper.NotificationsMapper">
+    <insert id="addNotification" parameterType="notification" useGeneratedKeys="true" keyProperty="notificationId">
+        INSERT INTO notifications(user_id, trigger_user_id, target_type, target_id, action_type, content, is_read, create_time)
+        VALUES(#{userId}, #{triggerUserId}, #{targetType}, #{targetId}, #{actionType}, #{content}, #{isRead}, #{createTime})
+    </insert>
+
+    <select id="selectInteractionNotifyByUserId" resultType="InteractionNotify">
+        SELECT
+            notify.*,
+            info.nickname,
+            info.avatar_url,
+            CASE
+                WHEN notify.action_type = 'comment' THEN posts.content
+                WHEN notify.action_type = 'reply' THEN comments.content
+            END AS sourceContent
+        FROM notifications notify
+        INNER JOIN information info ON info.user_id = notify.trigger_user_id
+        LEFT JOIN comments
+            ON comments.comment_id = notify.target_id
+            AND notify.action_type = 'reply'
+        LEFT JOIN posts
+            ON posts.post_id = notify.target_id
+            AND notify.action_type = 'comment'
+        WHERE notify.user_id != notify.trigger_user_id
+          AND notify.user_id = #{userId}
+        <if test="actionType != null">
+            AND notify.action_type = #{actionType}
+        </if>
+          AND notify.action_type IN ('comment', 'reply')
+        ORDER BY notify.create_time DESC
+    </select>
+
+    <resultMap id="LikeNotifyMap" type="LikeNotify">
+        <id property="notificationId" column="notification_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="triggerUserId" column="trigger_user_id"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="targetType" column="target_type"/>
+        <result property="targetId" column="target_id"/>
+        <result property="actionType" column="action_type"/>
+        <result property="content" column="content"/>
+        <result property="sourceContent" column="sourceContent"/>
+        <result property="isRead" column="is_read"/>
+        <result property="createTime" column="create_time"/>
+        <result property="images" column="images"
+                typeHandler="com.zhilin.community.handler.JsonArrayTypeHandler"/>
+    </resultMap>
+
+    <select id="selectLikeNotifyByUserId" resultMap="LikeNotifyMap">
+        SELECT
+            notify.*,
+            info.nickname,
+            info.avatar_url,
+            posts.images,
+            CASE
+                WHEN notify.target_type = 'post' THEN posts.content
+                WHEN notify.target_type = 'comment' THEN comments.content
+                WHEN notify.target_type = 'reply' THEN replies.content
+            END AS sourceContent
+        FROM notifications notify
+        INNER JOIN information info ON info.user_id = notify.trigger_user_id
+        LEFT JOIN replies
+            ON replies.reply_id = notify.target_id
+            AND notify.target_type = 'reply'
+        LEFT JOIN comments
+            ON comments.comment_id = notify.target_id
+            AND notify.target_type = 'comment'
+        LEFT JOIN posts
+            ON posts.post_id = notify.target_id
+            AND notify.target_type = 'post'
+        WHERE notify.user_id != notify.trigger_user_id
+          AND notify.action_type = 'like'
+          AND notify.user_id = #{userId}
+        <if test="targetType != null">
+            AND notify.target_type = #{targetType}
+        </if>
+        ORDER BY notify.create_time DESC
+    </select>
+
+    <select id="selectNotifyCountByUserId" resultType="notifyCount">
+        SELECT
+            COALESCE(SUM(CASE
+                WHEN action_type IN ('comment', 'reply')
+                 AND user_id = #{userId}
+                 AND is_read = 0
+                 AND user_id != trigger_user_id
+                THEN 1 ELSE 0
+            END), 0) AS interaction_unread,
+
+            COALESCE(SUM(CASE
+                WHEN action_type = 'like'
+                 AND user_id = #{userId}
+                 AND is_read = 0
+                 AND user_id != trigger_user_id
+                THEN 1 ELSE 0
+            END), 0) AS like_unread,
+
+            COALESCE(SUM(CASE
+                WHEN action_type = 'system'
+                 AND user_id = #{userId}
+                 AND is_read = 0
+                THEN 1 ELSE 0
+            END), 0) AS system_unread,
+
+            COALESCE(
+                (SELECT SUM(unread_count) FROM chat_session WHERE user_id = #{userId}),
+                0
+            ) AS chat_unread
+        FROM notifications
+    </select>
+
+    <select id="selectDeclarationsByType" resultType="declareNotify">
+        SELECT D.title, notify.*
+        FROM notifications notify
+        INNER JOIN declarations D ON D.declare_id = notify.target_id
+        WHERE notify.action_type = 'system'
+        <if test="targetType != null">
+            AND notify.target_type = #{targetType}
+        </if>
+        ORDER BY notify.create_time DESC
+    </select>
+
+    <select id="selectAllDeclarations" resultType="declaration">
+        SELECT declarations.*, info.nickname
+        FROM declarations
+        INNER JOIN information info ON info.user_id = declarations.author_id
+        <where>
+            <if test="title != null and title != ''">
+                AND declarations.title LIKE CONCAT('%', #{title}, '%')
+            </if>
+        </where>
+        ORDER BY declarations.create_time DESC
+    </select>
+
+    <update id="markNotificationsAsRead">
+        UPDATE notifications
+        SET is_read = 1
+        WHERE user_id = #{userId}
+          AND is_read = 0
+        <choose>
+            <when test="notifyType == 'interaction'">
+                AND action_type IN ('comment', 'reply')
+                AND user_id != trigger_user_id
+            </when>
+            <when test="notifyType == 'like'">
+                AND action_type = 'like'
+                AND user_id != trigger_user_id
+            </when>
+            <when test="notifyType == 'system'">
+                AND action_type = 'system'
+            </when>
+        </choose>
+    </update>
+</mapper>

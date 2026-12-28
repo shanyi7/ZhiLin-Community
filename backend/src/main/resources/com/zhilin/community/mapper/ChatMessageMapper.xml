@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhilin.community.mapper.ChatMessageMapper">
+    <select id="selectMessagesBeforeTime" resultType="ChatMessage">
+        SELECT *
+        FROM chat_message
+        <where>
+            <!-- 双方消息关系条件 -->
+            (
+            (sender_id = #{userId} AND receiver_id = #{contactId})
+            OR
+            (sender_id = #{contactId} AND receiver_id = #{userId})
+            )
+            <!-- 时间分页条件 -->
+            <if test="beforeTime != null">
+                <![CDATA[
+            AND timestamp < #{beforeTime, jdbcType=TIMESTAMP}
+            ]]>
+            </if>
+        </where>
+        ORDER BY timestamp DESC
+        LIMIT #{pageSize}
+    </select>
+</mapper>

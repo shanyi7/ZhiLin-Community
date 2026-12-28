@@ -1,0 +1,77 @@
+package com.zhilin.community.service;
+
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
+import com.zhilin.community.pojo.database.Post;
+import com.zhilin.community.pojo.response.PostResponse;
+import com.zhilin.community.utils.AliOSSUtils;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class DynamicService {
+
+    private final AliOSSUtils aliOSSUtils;
+    private final PostService postService;
+
+    public PageInfo<PostResponse> getAllPosts(Integer pageNum, Integer pageSize,
+                                              String nickname, String content, Instant startTime, Instant endTime) {
+        PageHelper.startPage(pageNum, pageSize);
+        List<PostResponse> posts = postService.selectPostsList(nickname, content, startTime, endTime);
+        return new PageInfo<>(posts);
+    }
+
+    public PageInfo<PostResponse> getFollowedPosts(Integer userId, Integer page, Integer pageSize) {
+        PageHelper.startPage(page, pageSize);
+        List<PostResponse> posts = postService.selectFollowedPosts(userId);
+        return new PageInfo<>(posts);
+    }
+
+    public PageInfo<PostResponse> getHotPosts(Integer userId, Integer page, Integer pageSize) {
+        PageHelper.startPage(page, pageSize);
+        List<PostResponse> posts = postService.selectHotPosts(userId);
+        return new PageInfo<>(posts);
+    }
+
+    public PageInfo<PostResponse> getSelfPosts(Integer userId, Integer pageNum, Integer pageSize) {
+        PageHelper.startPage(pageNum, pageSize);
+        List<PostResponse> posts = postService.selectPostsListByUserId(userId);
+        return new PageInfo<>(posts);
+    }
+
+    public PageInfo<PostResponse> getCollectionsPosts(Integer userId, Integer pageNum, Integer pageSize) {
+        PageHelper.startPage(pageNum, pageSize);
+        List<PostResponse> posts = postService.selectCollectionsPostList(userId);
+        return new PageInfo<>(posts);
+    }
+
+    public PostResponse createPost(String content, List<MultipartFile> images, Integer userId) throws IOException {
+        List<String> imageUrls = new ArrayList<>();
+        if (images != null && !images.isEmpty()) {
+            for (MultipartFile image : images) {
+                if (image != null && !image.isEmpty()) {
+                    imageUrls.add(aliOSSUtils.upload(image));
+                }
+            }
+        }
+
+        Post post = new Post();
+        post.setContent(content);
+        post.setImages(imageUrls);
+        post.setReleaseDate(Instant.now());
+        post.setLikes(0);
+        post.setComments(0);
+        post.setStars(0);
+        post.setUserId(userId);
+
+        postService.createPost(post);
+        return postService.selectPostById(post.getPostId());
+    }
+}

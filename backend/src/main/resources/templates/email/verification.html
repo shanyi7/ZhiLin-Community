@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', SimHei, sans-serif;
+            line-height: 1.6;
+        }
+    </style>
+    <title></title>
+</head>
+<body style="background:#f5f5f5; padding: 30px 20px;">
+<div style="max-width: 600px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+    <h2 style="color:#409EFF; margin-bottom: 25px; font-weight: 500;">智邻社区验证码</h2>
+    <p style="font-size: 16px; color: #666;">
+        您的验证码：<strong style="color: #333; font-size: 20px;" th:text="${code}"></strong>
+    </p>
+    <p style="font-size: 14px; color: #999; margin-top: 15px;">
+        有效期：5分钟（请勿泄露此验证码）
+    </p>
+    <div style="margin-top: 30px; border-top: 1px solid #eee; padding-top: 20px;">
+        <img th:src="'cid:logo'" style="height: 40px; vertical-align: middle;" alt="智邻社区LOGO">
+        <span style="color: #999; font-size: 12px; margin-left: 15px;">智邻在线社区服务平台</span>
+    </div>
+</div>
+</body>
+</html>

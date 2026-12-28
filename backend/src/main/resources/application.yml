@@ -1,0 +1,95 @@
+spring:
+  application:
+    name: community
+  config:
+    import:
+      - optional:file:./application-local.yml
+      - optional:classpath:application-local.yml
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:community}?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 5
+      idle-timeout: 60000
+      connection-timeout: 30000
+      max-lifetime: 1800000
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 20MB
+      max-request-size: 50MB
+      file-size-threshold: 2MB
+
+  mail:
+    host: ${MAIL_HOST:smtp.qq.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    protocol: smtp
+    properties:
+      mail.smtp.ssl.enable: true
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: false
+    default-encoding: UTF-8
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+
+  thymeleaf:
+    cache: false
+    mode: HTML
+    encoding: UTF-8
+
+mybatis:
+  mapper-locations: classpath:com/zhilin/community/mapper/*.xml
+  type-aliases-package: com.zhilin.community.pojo
+  configuration:
+    map-underscore-to-camel-case: true
+
+aliyun:
+  oss:
+    endpoint: ${ALIYUN_OSS_ENDPOINT:https://oss-cn-hangzhou.aliyuncs.com}
+    accessKeyId: ${ALIYUN_OSS_ACCESS_KEY_ID:}
+    accessKeySecret: ${ALIYUN_OSS_ACCESS_KEY_SECRET:}
+    bucketName: ${ALIYUN_OSS_BUCKET_NAME:}
+
+app:
+  jwt:
+    # Must be at least 32 bytes for HS256. Override via JWT_SECRET env var in production!
+    secret: ${JWT_SECRET:ZhiLinCommunityLocalDevSecretKeyChangeMeInProd2025!}
+    expiration-ms: ${JWT_EXPIRATION_MS:43200000}
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:2107,http://127.0.0.1:2107,http://localhost:4869,http://127.0.0.1:4869}
+  upload:
+    local-dir: ${UPLOAD_LOCAL_DIR:uploads}
+    public-base-url: ${UPLOAD_PUBLIC_BASE_URL:http://localhost:8080}
+
+pagehelper:
+  helper-dialect: mysql
+  reasonable: true
+  support-methods-arguments: true
+
+management:
+  health:
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+server:
+  port: ${SERVER_PORT:8080}
+  address: 0.0.0.0
+  tomcat:
+    max-swallow-size: 52428800
+    max-http-form-post-size: 52428800
