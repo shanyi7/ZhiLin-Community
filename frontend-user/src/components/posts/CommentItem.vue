@@ -284,8 +284,8 @@ const createNewChatSession = async (user) => {
         border-radius: 16px;
 
         &:hover {
-            background: rgba(0, 120, 212, 0.1);
-            color: #0078D4;
+            background: var(--zl-primary-soft);
+            color: var(--zl-primary);
         }
 
         .el-icon {
@@ -295,10 +295,10 @@ const createNewChatSession = async (user) => {
     }
 
     .liked {
-        color: #ff2b55;
+        color: var(--zl-like);
 
         &:hover {
-            background: rgba(255, 43, 85, 0.1);
+            background: var(--zl-like-soft);
         }
     }
 }
@@ -308,8 +308,8 @@ const createNewChatSession = async (user) => {
     border-radius: 16px;
 
     &:hover {
-        background: rgba(0, 120, 212, 0.1);
-        color: #ff2b55;
+        background: var(--zl-like-soft);
+        color: var(--zl-like);
     }
 
     .like-icon {

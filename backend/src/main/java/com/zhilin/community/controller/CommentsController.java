@@ -32,11 +32,12 @@ public class CommentsController {
     }
 
     @GetMapping("/replies")
-    public Result getReplies(@CurrentUser AuthUser currentUser,
+    public Result getReplies(@CurrentUser(required = false) AuthUser currentUser,
                              @RequestParam Integer commentId,
                              @RequestParam(defaultValue = "1") Integer page,
                              @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<RepliesResponse> pageInfo = commentsService.getRepliesList(currentUser.userId(), commentId, page, pageSize);
+        Integer viewerId = currentUser != null ? currentUser.userId() : -1;
+        PageInfo<RepliesResponse> pageInfo = commentsService.getRepliesList(viewerId, commentId, page, pageSize);
         return Result.success(pageInfo);
     }
 

@@ -38,7 +38,7 @@
                             </el-form-item>
                             <el-form-item label="手机：" prop="phone">
                                 <div style="display: inline-flex; align-items: center; gap: 8px;">
-                                    <span v-if="emailBound">{{ '已绑定：' + form.phone }}</span>
+                                    <span v-if="phoneBound">{{ '已绑定：' + form.phone }}</span>
                                     <el-button @click="showBindDialog('phone')" :type="'primary'" link>
                                         {{ phoneBound ? '点击换绑' : '点击绑定手机' }}
                                     </el-button>
@@ -61,11 +61,11 @@
                                 <el-cascader v-model="form.region" :options="pcaTextArr" placeholder="请选择省市区"
                                     style="width: 100%" />
                             </el-form-item>
-                            <el-form-item label="隶属社区：" prop="community">
-                                <el-input v-model="form.community" placeholder="请输入社区名称" clearable></el-input>
+                            <el-form-item label="兴趣圈子：" prop="community">
+                                <el-input v-model="form.community" placeholder="例如：校园摄影、数码极客、城市漫游" clearable></el-input>
                             </el-form-item>
-                            <el-form-item label="详细地址：" prop="address">
-                                <el-input v-model="form.address" placeholder="请输入详细地址" clearable></el-input>
+                            <el-form-item label="常驻地点：" prop="address">
+                                <el-input v-model="form.address" placeholder="选填，例如学校或所在城市" clearable></el-input>
                             </el-form-item>
                             <el-form-item>
                                 <el-button type="primary" @click="submitForm">保存</el-button>
@@ -76,7 +76,7 @@
                 </div>
             </el-main>
             <el-dialog v-model="bindDialog.visible" :title="`绑定${bindDialog.type === 'phone' ? '手机' : '邮箱'}`"
-                width="30%" class="bind-dialog">
+                width="440px" append-to-body class="bind-dialog">
                 <el-form :model="bindForm" :rules="bindRules">
                     <!-- 手机号输入 -->
                     <el-form-item v-if="bindDialog.type === 'phone'" prop="account">
@@ -224,9 +224,10 @@ const loadUserProfile = async () => {
 // 发送验证码
 const sendVerifyCode = async () => {
     try {
+        const paramKey = bindDialog.type === 'phone' ? 'phone' : 'email'
         const isBindable = await axios.get(`/verify/bindable`, {
             params: {
-                email: bindForm.account
+                [paramKey]: bindForm.account
             }
         })
         if (isBindable.code !== 1) {
@@ -350,16 +351,15 @@ const submitForm = async () => {
             address: form.address
         }
 
-        const { data } = await axios.put(`/user/update`, payload)
-        console.log('Update success:', data)
+        await axios.put(`/user/update`, payload)
         ElMessage.success('资料保存成功')
-        if (form.tempAvatar != '') {
-            userStore.updateAvatar(form.tempAvatar)
-        }
+        userStore.updateProfile({
+            nickname: form.nickname,
+            avatarUrl: form.tempAvatar || form.imageUrl
+        })
         router.push({
             name: 'UserProfile',
-            params: { chatNumber },  // 动态路由传参 
-            // query: { refresh: Date.now() } // 强制刷新缓存 
+            params: { chatNumber },
         })
     } catch (error) {
         handleApiError(error, '保存失败')
@@ -373,7 +373,7 @@ const cancelEdit = () => {
 
 const handleApiError = (error, defaultMsg) => {
     console.error('API Error:', error);
-    const message = error.response?.data?.message || defaultMsg;
+    const message = error.response?.data?.msg || error.response?.data?.message || defaultMsg;
     ElMessage.error(message);
 };
 </script>
@@ -449,13 +449,12 @@ const handleApiError = (error, defaultMsg) => {
 }
 
 .box-card {
-    width: 1100px;
-    /* 设置卡片宽度 */
+    width: 100%;
+    max-width: 780px;
     overflow: hidden;
     border-radius: 8px;
     padding: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    /* 确保内容不溢出 */
+    border: 1px solid var(--zl-border);
 }
 
 .custom-bio-form-item {

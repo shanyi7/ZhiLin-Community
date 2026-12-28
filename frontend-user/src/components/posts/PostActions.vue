@@ -1,173 +1,160 @@
 <template>
   <div class="post-actions">
-    <el-button link class="like-btn" :class="{ 'liked': post.liked }" @click="$emit('like')">
-      <div class="like-icon">
-        <LikeFilled v-if="post.liked" />
-        <LikeOutlined v-else />
-      </div>
-      {{ post.likes }}
-    </el-button>
+    <!-- 知乎式「赞同」共鸣按钮：统一 Lucide 矢量图标，亮蓝浅底 / 激活实心蓝 -->
+    <button
+      type="button"
+      class="upvote-btn"
+      :class="{ active: post.liked, liked: post.liked }"
+      @click="$emit('like', { postId: post.id })"
+    >
+      <ThumbsUp
+        :size="14.5"
+        :stroke-width="2.1"
+        :fill="post.liked ? 'currentColor' : 'none'"
+        class="tri-icon"
+      />
+      <span>{{ post.liked ? '已赞同' : '赞同' }}</span>
+      <span v-if="post.likes > 0" class="upvote-num">{{ post.likes }}</span>
+    </button>
 
-    <el-button link class="action-btn" @click="$emit('comment')">
-      <el-icon>
-        <ChatDotRound />
-      </el-icon>
-      <span>{{ post.comments }}</span>
-    </el-button>
+    <button
+      type="button"
+      class="act-btn"
+      @click="$emit('comment', post.id)"
+    >
+      <MessageCircle :size="15" :stroke-width="1.9" class="act-icon" />
+      <span>{{ post.comments ? `${post.comments} 条评论` : '评论' }}</span>
+    </button>
 
-    <el-button link class="star-btn" :class="{ 'stared': post.stared }" @click="$emit('star')">
-      <div class="star-icon">
-        <StarFilled v-if="post.stared" />
-        <StarOutlined v-else />
-      </div>
-      {{ post.stars }}
-    </el-button>
+    <button
+      type="button"
+      class="act-btn star-btn"
+      :class="{ active: post.stared }"
+      @click="$emit('star', { postId: post.id })"
+    >
+      <Star
+        :size="15"
+        :stroke-width="1.9"
+        :fill="post.stared ? 'currentColor' : 'none'"
+        class="act-icon"
+      />
+      <span>{{ post.stared ? '已收藏' : '收藏' }}{{ post.stars ? ` ${post.stars}` : '' }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="act-btn share-btn"
+      title="复制分享链接"
+      @click="copyPostLink"
+    >
+      <Share2 :size="14.5" :stroke-width="1.9" class="act-icon" />
+      <span class="share-text">分享</span>
+    </button>
   </div>
 </template>
 
 <script setup>
-import { ChatDotRound, } from '@element-plus/icons-vue'
-import { LikeFilled, LikeOutlined, StarFilled, StarOutlined } from '@ant-design/icons-vue'
+import { ThumbsUp, MessageCircle, Star, Share2 } from 'lucide-vue-next'
+import { ElMessage } from 'element-plus'
 
-defineProps({
-  post: {
-    type: Object,
-    required: true
-  }
+const props = defineProps({
+  post: { type: Object, required: true }
 })
+
+defineEmits(['like', 'comment', 'star'])
+
+const copyPostLink = async () => {
+  const url = `${window.location.origin}/post/${props.post.id}`
+  try {
+    await navigator.clipboard.writeText(url)
+    ElMessage.success('链接已复制')
+  } catch {
+    ElMessage.info(`链接：${url}`)
+  }
+}
 </script>
 
 <style scoped>
 .post-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 20px;
-  margin-top: 12px;
-
-  .action-btn {
-    padding: 6px 6px;
-    border-radius: 16px;
-    transition: all 0.2s;
-
-    &:hover {
-      background: rgba(0, 120, 212, 0.1);
-      color: #0078D4;
-    }
-
-    .el-icon {
-      margin-right: 2px;
-      font-size: 16px;
-    }
-  }
-
-  .liked {
-    color: #ff2b55;
-
-    &:hover {
-      background: rgba(255, 43, 85, 0.1);
-    }
-  }
-
-  .stared {
-    color: #f7ba2a;
-
-    &:hover {
-      background: rgba(255, 43, 85, 0.1);
-    }
-  }
+  gap: 14px;
+  margin-top: 14px;
+  flex-wrap: wrap;
 }
 
-.like-btn {
-  padding: 6px 12px;
-  border-radius: 16px;
-  transition: all 0.2s;
-
-  &:hover {
-    background: rgba(0, 120, 212, 0.1);
-    color: #ff2b55;
-  }
-
-  .like-icon {
-    margin-right: 6px;
-    transition: transform 0.3s;
-
-    &:active {
-      transform: scale(1.2);
-    }
-  }
+.upvote-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: var(--zl-blue-soft);
+  color: var(--zl-blue);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s, color 0.15s, transform 0.15s;
 }
 
-.star-btn {
-  padding: 6px 12px;
-  border-radius: 16px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-  border: 1px solid transparent;
+.upvote-btn:hover {
+  background: #dceaff;
+}
+
+.upvote-btn.active {
+  background: var(--zl-blue);
+  color: #ffffff;
+}
+
+.tri-icon {
+  font-size: 15px;
+}
+
+.upvote-num {
+  margin-left: 1px;
+}
+
+.act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
   background: transparent;
-  /* 默认透明背景 */
-  color: #999;
-
-  &:hover:not(.stared) {
-    background: rgba(247, 186, 42, 0.15);
-    /* 鼠标悬停出现淡黄背景 */
-    border-color: rgba(247, 186, 42, 0.3);
-    color: #f7ba2a;
-  }
-
-  &::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 0;
-    height: 0;
-    background: rgba(247, 186, 42, 0.2);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    transition: width 0.3s, height 0.3s;
-  }
-
-  &:active::after {
-    width: 40px;
-    height: 40px;
-    opacity: 0;
-  }
-
-  .star-icon {
-    margin-right: 6px;
-    transition: transform 0.3s;
-    display: inline-flex;
-    align-items: center;
-
-    :deep(svg) {
-      transition: fill 0.3s, transform 0.3s;
-    }
-  }
-
-  &:active:not(.stared) .star-icon {
-    transform: scale(0.9);
-  }
+  color: var(--zl-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.15s, background-color 0.15s;
 }
 
-/* 收藏激活态样式：只改变颜色和图标的特效，不加背景 */
-.star-btn.stared {
-  color: #ffc107;
-  background: transparent;
-  /* 不再使用背景色 */
-  border-color: transparent;
+.act-btn:hover {
+  background: var(--zl-bg-subtle);
+  color: var(--zl-text-primary);
+}
 
-  &:hover {
-    background: rgba(247, 186, 42, 0.15);
-    /* 悬停时显示淡黄背景 */
-    border-color: rgba(247, 186, 42, 0.3);
-    color: #ffc107;
-  }
+.act-icon {
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+}
 
-  .star-icon :deep(svg) {
-    filter: drop-shadow(0 2px 4px rgba(255, 193, 7, 0.3));
-    animation: starPop 0.6s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+.star-btn.active {
+  color: var(--zl-amber);
+  background: var(--zl-amber-soft);
+}
+
+.share-btn {
+  margin-left: auto;
+}
+
+@media (max-width: 520px) {
+  .share-text {
+    display: none;
   }
 }
 </style>

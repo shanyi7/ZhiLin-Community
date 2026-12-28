@@ -56,13 +56,13 @@
                                 </el-button>
                                 <template #dropdown>
                                     <el-dropdown-menu>
-                                        <el-dropdown-item @click="editPost(post.id)">
+                                        <el-dropdown-item @click="viewPost(post.id)">
                                             <el-icon>
-                                                <Edit />
+                                                <View />
                                             </el-icon>
-                                            <span class="dropdown-text">编辑</span>
+                                            <span class="dropdown-text">查看详情</span>
                                         </el-dropdown-item>
-                                        <el-dropdown-item @click="deletePost(post.id)" divided>
+                                        <el-dropdown-item @click="removeOwnPost(post.id)" divided>
                                             <el-icon>
                                                 <Delete style="color: #ff4d4f;" />
                                             </el-icon>
@@ -87,12 +87,16 @@
 
 <script setup>
 import { ref, onMounted, reactive } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Delete } from '@element-plus/icons-vue'
+import { View, Delete, ChatDotRound, Star } from '@element-plus/icons-vue'
 import { MoreOutlined, LikeOutlined } from '@ant-design/icons-vue'
-import axios from '@/services/axios'
+import { getSelfPosts, deletePost as deletePostApi } from '@/api/post'
+import { useUserStore } from '@/stores/user'
 import { formatTime } from '@/utils/helpers'
 
+const router = useRouter()
+const userStore = useUserStore()
 const posts = ref([])
 const loading = ref(false)
 const pagination = reactive({
@@ -100,28 +104,29 @@ const pagination = reactive({
     pageSize: 5,
     total: 0
 });
-const currentUserId = ref(JSON.parse(localStorage.getItem('userInfo')).userId);
 
 // 获取帖子列表
 const fetchPosts = async () => {
     if (loading.value) return
     try {
         loading.value = true
-        const { data } = await axios.get('/posts/self', {
-            params: {
-                userId: currentUserId.value,
-                pageNum: pagination.currentPage,
-                pageSize: pagination.pageSize,
-            }
+        const { data } = await getSelfPosts({
+            userId: userStore.userInfo.userId,
+            pageNum: pagination.currentPage,
+            pageSize: pagination.pageSize,
         })
-        posts.value = data.list.map(mapApiData)
-        pagination.total = data.total
+        posts.value = (data?.list || []).map(mapApiData)
+        pagination.total = data?.total || 0
     } catch (err) {
         ElMessage.error('加载帖子失败')
         console.error(err)
     } finally {
         loading.value = false
     }
+}
+
+const viewPost = (id) => {
+    router.push(`/post/${id}`)
 }
 // API数据转换
 const mapApiData = (item) => ({
@@ -145,25 +150,27 @@ const handleSizeChange = (newSize) => {
     fetchPosts()
 }
 // 删除帖子
-const deletePost = async (id) => {
+const removeOwnPost = async (id) => {
     try {
-        await ElMessageBox.confirm('确定要删除该帖子吗？', '警告', {
+        await ElMessageBox.confirm('确定要删除该帖子吗？删除后无法恢复。', '删除动态', {
+            confirmButtonText: '确认删除',
+            cancelButtonText: '取消',
             type: 'warning',
         })
-
-        const res = await axios.delete(`/posts/${id}`)
+    } catch {
+        return
+    }
+    try {
+        const res = await deletePostApi(id)
         if (res.code === 1) {
             posts.value = posts.value.filter(post => post.id !== id)
+            pagination.total = Math.max(0, pagination.total - 1)
             ElMessage.success('删除成功')
         } else {
             ElMessage.error(res.msg || '删除失败')
         }
-
     } catch (err) {
-        if (!err.isAxiosError || err.response?.status !== 401) {
-            ElMessage.error('删除失败')
-        }
-        console.error(err)
+        ElMessage.error(err?.response?.data?.msg || '删除失败')
     }
 }
 const formatContent = (content) => {

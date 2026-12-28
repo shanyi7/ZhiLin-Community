@@ -15,7 +15,11 @@ public interface PostService {
      * @param nickname 用户ID
      * @return 返回查询结果
      */
-    List<PostResponse> selectPostsList(String nickname, String content, Instant startTime, Instant endTime);
+    List<PostResponse> selectPostsList(String nickname, String content, Instant startTime, Instant endTime, Integer viewerId);
+
+    default List<PostResponse> selectPostsList(String nickname, String content, Instant startTime, Instant endTime) {
+        return selectPostsList(nickname, content, startTime, endTime, null);
+    }
 
     /**
      * 获取关注用户的帖子列表

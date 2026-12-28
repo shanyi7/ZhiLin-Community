@@ -90,7 +90,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import axios from '@/http/axios'
+import { getMessages } from '@/api/admin'
 
 const tableData = ref([])
 const loading = ref(false)
@@ -114,16 +114,14 @@ const formatDateTime = (ts) => {
 const fetchMessages = async () => {
   try {
     loading.value = true
-    const res = await axios.get('/admin/messages', {
-      params: {
-        pageNum: pagination.currentPage,
-        pageSize: pagination.pageSize,
-        senderNickname: searchForm.senderNickname || undefined,
-        messageType: searchForm.messageType || undefined,
-        keyword: searchForm.keyword || undefined,
-        startDate: searchForm.dateRange?.[0] || undefined,
-        endDate: searchForm.dateRange?.[1] || undefined
-      }
+    const res = await getMessages({
+      pageNum: pagination.currentPage,
+      pageSize: pagination.pageSize,
+      senderNickname: searchForm.senderNickname || undefined,
+      messageType: searchForm.messageType || undefined,
+      keyword: searchForm.keyword || undefined,
+      startDate: searchForm.dateRange?.[0] || undefined,
+      endDate: searchForm.dateRange?.[1] || undefined
     })
     if (res.code === 1 && res.data) {
       tableData.value = res.data.list
@@ -162,10 +160,11 @@ onMounted(fetchMessages)
 
 <style scoped>
 .page-card {
-  background: #fff;
-  border-radius: 10px;
+  background: var(--zl-bg-surface);
+  border: 1px solid var(--zl-border);
+  border-radius: var(--zl-radius-md);
   padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--zl-shadow-xs);
 }
 
 .search-form {

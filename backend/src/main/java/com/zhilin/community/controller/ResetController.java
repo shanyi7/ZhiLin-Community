@@ -3,13 +3,18 @@ package com.zhilin.community.controller;
 import com.zhilin.community.pojo.Result;
 import com.zhilin.community.pojo.database.User;
 import com.zhilin.community.pojo.reset.ResetRequest;
+import com.zhilin.community.pojo.user.ChangePasswordRequest;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUser;
 import com.zhilin.community.security.TokenRevocationService;
 import com.zhilin.community.service.UserService;
 import com.zhilin.community.utils.RedisUtils;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -57,5 +62,30 @@ public class ResetController {
             return Result.success("重置密码成功");
         }
         return Result.error("重置密码失败，请稍后重试");
+    }
+
+    @PutMapping("/user/change-password")
+    public Result changePassword(@CurrentUser AuthUser currentUser,
+                                 @Valid @RequestBody ChangePasswordRequest request) {
+        User user = userService.getUserByID(currentUser.userId());
+        if (user == null) {
+            return Result.error("账号不存在");
+        }
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
+            return Result.error("当前密码不正确");
+        }
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPasswordHash())) {
+            return Result.error("新密码不能与当前密码相同");
+        }
+
+        ResetRequest encodedRequest = new ResetRequest();
+        encodedRequest.setChatNumber(user.getChatNumber());
+        encodedRequest.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        boolean updated = userService.updatePassword(encodedRequest);
+        if (!updated) {
+            return Result.error("修改密码失败，请稍后重试");
+        }
+        tokenRevocationService.revokeAllUserTokens(currentUser.userId());
+        return Result.success("密码修改成功，请使用新密码重新登录");
     }
 }

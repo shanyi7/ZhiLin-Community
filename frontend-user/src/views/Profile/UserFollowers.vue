@@ -22,20 +22,19 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import UserList from '@/components/users/UserList.vue'
-import axios from '@/services/axios'
+import { getFollowers, followUser, unfollowUser } from '@/api/user'
+import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
 
+const userStore = useUserStore()
 const loading = ref(true)
 const followingList = reactive([])
-const currentUserId = JSON.parse(localStorage.getItem('userInfo')).userId;
 
 // 初始化加载数据
 onMounted(async () => {
     try {
-        const { data } = await axios.get('/user/followers', {
-            params: { userId: currentUserId }
-        })
-        followingList.splice(0, followingList.length, ...data)
+        const { data } = await getFollowers(userStore.userInfo.userId)
+        followingList.splice(0, followingList.length, ...(Array.isArray(data) ? data : []))
     } catch (error) {
         ElMessage.error('数据加载失败')
         console.error('加载粉丝列表失败:', error)
@@ -46,38 +45,25 @@ onMounted(async () => {
 
 // 处理关注操作
 const handleFollowAction = async ({ userId, action }) => {
-    const index = followingList.findIndex(u => u.userId === userId) // 确保字段正确
+    const index = followingList.findIndex(u => u.userId === userId)
     if (index === -1) return
 
     const originalStatus = followingList[index].isFollowing
 
-    // 立即响应式更新
     followingList[index] = {
         ...followingList[index],
         isMutual: action === 'follow',
         isFollowing: action === 'follow'
     }
-    const followedId = userId
     try {
-        // 发送API请求
-        const method = action === 'follow' ? 'post' : 'delete'
-        if (method === 'post') {
-            await axios.post(`/user/follow/${followedId}`, {
-                followerId: currentUserId
-            })
+        if (action === 'follow') {
+            await followUser(userId)
         } else {
-            await axios.delete(`/user/follow/${followedId}`, {
-                params: { followerId: currentUserId }
-            })
+            await unfollowUser(userId)
         }
         ElMessage.success(action === 'follow' ? '关注成功' : '已取消关注')
     } catch (error) {
-        // 回滚状态
-        followingList.forEach(u => {
-            if (u.id === userId) {
-                u.isFollowing = !originalStatus
-            }
-        })
+        followingList[index].isFollowing = originalStatus
         ElMessage.error('操作失败，请重试')
         console.error('关注操作失败:', error)
     }

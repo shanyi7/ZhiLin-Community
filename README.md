@@ -5,11 +5,11 @@
 ![Vue](https://img.shields.io/badge/Vue-3.2-42b883)
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1)
 ![Redis](https://img.shields.io/badge/Redis-5.0%2B-DC382D)
-![Status](https://img.shields.io/badge/Release-v1.1.0-1F6E5C)
+![Status](https://img.shields.io/badge/Release-v1.2.0-1677FF)
 
-**智邻在线交流社区（ZhiLin Community）** 是一套基于前后端分离架构的在线社区交流平台，包含 **用户端 Web 平台**、**管理端后台系统** 与 **Spring Boot 后端服务**，支持社区发帖互动、多级评论回复、关注关系、实时 WebSocket 点对点私信与在线状态推送、消息通知聚合与管理端全量治理看板等核心场景。
+**智邻在线交流社区（ZhiLin Community）** 是一套基于前后端分离架构、面向年轻群体的现代化日常分享与观点共鸣交流平台，包含 **用户端 Web 平台**、**管理端后台系统** 与 **Spring Boot 后端服务**，支持社区发帖互动、多级评论回复、关注关系、实时 WebSocket 点对点私信与在线状态推送、消息通知聚合与管理端全量治理看板等核心场景。
 
-> 当前版本（`v1.1.0`）已完成后端安全纵深加固（防 IDOR 越权、`@Valid` 校验、JWT 主动吊销、文件头校验）与管理端全量 CRUD + ECharts 真实数据看板闭环。初版归档基线保留在 `v1.0.0` Tag。
+> 当前版本（`v1.2.0`）已完成 **前端架构模块化重构**（全量 `src/api/*` 模块、Pinia 状态管理、聊天室巨型组件拆分）、**现代极简开放式社区 UI/UX 全面焕新**（纯白编辑风排版 + 纯正 `#1677FF` 品牌色、一体化行楷书法字标、298px 实体翻页便签本、全站 `lucide-vue-next` 矢量图标体系）及 **全流程访客可读体验与交互缺陷闭环修复**。此前基线保留在 `v1.0.0` 与 `v1.1.0` Tag。
 
 ---
 
@@ -55,7 +55,18 @@ ZhiLin-Community/
 │           ├── com/zhilin/community/mapper/*.xml
 │           └── templates/email/verification.html
 ├── frontend-user/              # Vue 3 用户端前端（默认端口 2107）
+│   └── src/
+│       ├── api/                # 领域化接口层（auth / post / user / chat / notify）
+│       ├── components/         # 公共品牌与栏位组件、聊天室子组件、帖子与评论组件
+│       ├── composables/        # useChatSocket WebSocket 组合式封装
+│       ├── stores/             # Pinia 状态层（user / notify）
+│       └── views/              # 首页欢迎广场、社区流、登录注册、个人主页、私信与设置
 ├── frontend-admin/             # Vue 3 管理端前端（默认端口 4869）
+│   └── src/
+│       ├── api/                # 管理端统一接口层（admin.js）
+│       ├── components/         # 品牌标识组件（BrandMark.vue）
+│       ├── stores/             # Pinia 管理员鉴权状态（auth.js）
+│       └── views/              # 数据看板、用户治理、社区公告、内容审计与登录页
 ├── sql/
 │   ├── schema.sql              # MySQL 8 完整建表 DDL（12 张表）
 │   └── seed.sql                # 可选演示测试数据（含 BCrypt 示例账号）
@@ -69,10 +80,11 @@ ZhiLin-Community/
 ### 1. 用户端（`frontend-user`）
 | 模块 | 已落地能力 |
 | :--- | :--- |
-| **账号与安全** | 社区账号 / 手机号 / 邮箱多方式登录、图形验证码（Redis 一次性校验）、注册、邮箱验证码防刷限流与安全重置密码（一次性 `resetToken` + BCrypt 加密） |
-| **社区内容流** | 图文发帖、关注动态流、热门帖子流、帖子详情、多级评论与嵌套回复、点赞与收藏夹管理 |
-| **社交与主页** | 关注 / 取关 / 互关状态展示、粉丝与关注列表、个人主页与资料编辑、头像裁剪上传、邮箱绑定 |
-| **实时私信与通知** | SockJS + STOMP 实时文本/图片私信、消息送达 ACK、历史分页、已读同步、Redis TTL 在线状态推送、评论互动 / 点赞 / 系统公告通知中心 |
+| **品牌与阅读体验** | 纯白开放式无套框双栏排版、一体化行锋 `Z` 徽标 ×《演示夏行楷》矢量字标、首页 298px 恒高实体翻页「此刻热议」便签本、全站统一 `lucide-vue-next` 矢量图标、全屏分栏登录/注册视觉体验 |
+| **账号与安全** | 社区账号 / 手机号 / 邮箱多方式登录、图形验证码（Redis 一次性校验）、注册（支持自定义昵称与账号回显）、邮箱验证码防刷限流、登录态修改密码与安全重置密码（一次性 `resetToken` + BCrypt） |
+| **社区内容流** | 访客免登畅游广场 / 热门 / 最新 / 帖子详情与评论预览、发帖与快捷话题、关注动态流、多级评论与嵌套回复、赞同与收藏夹管理 |
+| **社交与主页** | 关注 / 取关 / 互关状态展示、粉丝与关注列表（含即时筛选）、个人主页与资料编辑（区分本人与访客权限）、头像裁剪上传、邮箱绑定 |
+| **实时私信与通知** | 模块化聊天室组件（`SessionList` / `ChatWindow` / `NewChatDialog` + `useChatSocket`）、SockJS + STOMP 实时文本/图片私信、送达 ACK、历史分页、已读同步、Redis TTL 在线状态推送、互动与系统公告通知中心 |
 
 ### 2. 管理端（`frontend-admin`）
 - 管理员账号专属登录（JWT 携带 `role=admin` 声明，后端 `/admin/**` 全链路强制鉴权）。
@@ -86,7 +98,7 @@ ZhiLin-Community/
 | 层级 | 主要技术 |
 | :--- | :--- |
 | **后端** | Java 17、Spring Boot 3.4.2、Spring Security (`BCryptPasswordEncoder`)、Bean Validation (`@Valid`)、MyBatis 3.0.4、PageHelper 1.4.7、Spring WebSocket (STOMP/SockJS)、JJWT 0.11.5、Kaptcha、Thymeleaf + Spring Mail、Aliyun OSS SDK |
-| **前端** | Vue 3.2、Vue CLI 5、Vue Router 4、Pinia（用户端）、Element Plus 2.9、ECharts 5、Axios、`sockjs-client` + `@stomp/stompjs`、DOMPurify |
+| **前端** | Vue 3.2、Vue CLI 5、Vue Router 4、Pinia（用户端 & 管理端）、Element Plus 2.9、`lucide-vue-next`、ECharts 5、Axios、`sockjs-client` + `@stomp/stompjs`、DOMPurify |
 | **数据与中间件** | MySQL 8.0+、Redis 5.0+ |
 
 ---
@@ -172,5 +184,15 @@ npm run serve
 
 - [x] **v1.0.0（初版归档基线）**：仓库重组、敏感信息脱敏、MySQL DDL 补全、HTTP/WebSocket 全链路 JWT 鉴权、安全密码重置、核心前后端 Bug 修复与单测/构建验证。
 - [x] **v1.1.0（安全纵深 + 管理端闭环）**：全接口防 IDOR 水平越权（`@CurrentUser`）、Bean Validation 校验、Redis JWT 主动吊销、文件头校验、SQL 与计数修复、管理端全量 CRUD 接口与 ECharts 真实数据看板。
-- [ ] **v1.2.0（计划）**：前端架构重构（API 模块化 + Pinia 状态层 + 巨型组件拆分）与现代雅致社区 UI/UX 全面焕新。
+- [x] **v1.2.0（前端架构重构 + 青年社区 UI/UX 全面焕新）**：
+  - **架构重构**：双端全量 API 模块化（`src/api/*`）、双端 Pinia 状态管理、`WhisperView` 聊天室拆分为 `SessionList / ChatWindow / NewChatDialog` 与 `useChatSocket` 组合式函数。
+  - **视觉与品牌升级**：纯白开放式编辑风排版（零多余圆角大框与俗套多色渐变）、纯正品牌蓝 `#1677FF`、一体化行锋双 `Z` 徽标 ×《演示夏行楷》矢量书法字标、首屏 298px 恒高实体翻页便签本、全站统一 `lucide-vue-next` 矢量图标、全屏分栏登录与管理端视觉焕新。
+  - **全流程体验修复**：开放访客只读浏览 `/posts/all` `/posts/{id}` `/posts/comments` `/comments/replies` 与公开帖子详情页（写操作严格维持鉴权）、修复「最新发布」作者头像与发布时间倒序、解耦首屏热议便签数据源、补齐登录态修改密码接口与注册昵称支持、修复收藏夹/个人主页/关注粉丝列表/公告弹窗层级等全站交互细节。
 - [ ] **v1.3.0（计划）**：Vite 现代化构建迁移、Flyway + OpenAPI、提供 `Dockerfile` 与 `docker-compose.yml` 一键容器化部署及 GitHub Actions CI。
+
+---
+
+## 开源致谢
+
+- 品牌书法字标轮廓源自开源字体 **《演示夏行楷》（SlideFont）**，遵循 [SIL Open Font License 1.1](https://github.com/maoken-fonts/slidefont) 开源协议；
+- 界面图标采用 [Lucide Icons](https://lucide.dev/)（ISC License）与 Element Plus Icons。

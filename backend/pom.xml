@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.zhilin</groupId>
     <artifactId>community</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <name>zhilin-community-backend</name>
     <description>ZhiLin Online Community Backend Service</description>
 

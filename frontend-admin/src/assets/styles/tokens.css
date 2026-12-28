@@ -1,0 +1,149 @@
+/* ==========================================================================
+   ZhiLin Admin Design System — 晴空蔚蓝 · 现代清新控制台
+   Vibrant bright azure (#1677FF) & sky cyan (#0EA5E9) on crisp daylight white.
+   ========================================================================== */
+
+:root {
+  --zl-bg-page: #f4f7fb;
+  --zl-bg-surface: #ffffff;
+  --zl-bg-sidebar: #ffffff;
+  --zl-bg-subtle: #eef3f9;
+  --zl-bg-muted: #f7faff;
+
+  --zl-border: #e5ecf5;
+  --zl-border-light: #eff4fa;
+  --zl-border-strong: #cdd9e8;
+
+  --zl-text-primary: #0f172a;
+  --zl-text-secondary: #475569;
+  --zl-text-muted: #8696ab;
+
+  --zl-blue: #1677ff;
+  --zl-blue-hover: #0e63e5;
+  --zl-blue-soft: #eaf3ff;
+  --zl-blue-border: #bddaff;
+  --zl-sky: #1677ff;
+  --zl-sky-soft: #eaf3ff;
+
+  --zl-coral: #ff4d5a;
+  --zl-coral-soft: #fff1f2;
+  --zl-mint: #10b981;
+  --zl-mint-soft: #ecfdf5;
+  --zl-amber: #f59e0b;
+  --zl-amber-soft: #fffbeb;
+
+  --zl-primary: var(--zl-blue);
+  --zl-primary-soft: var(--zl-blue-soft);
+  --zl-primary-border: var(--zl-blue-border);
+  --zl-danger: var(--zl-coral);
+
+  --zl-radius-xs: 6px;
+  --zl-radius-sm: 10px;
+  --zl-radius-md: 14px;
+  --zl-radius-lg: 18px;
+
+  --zl-shadow-xs: 0 1px 3px rgba(22, 119, 255, 0.04);
+  --zl-shadow-sm: 0 6px 18px rgba(15, 23, 42, 0.05);
+  --zl-shadow-blue: 0 8px 22px rgba(22, 119, 255, 0.22);
+
+  --zl-font-latin: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --zl-font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+
+  --el-color-primary: #1677ff;
+  --el-color-primary-light-3: #4096ff;
+  --el-color-primary-light-5: #69b1ff;
+  --el-color-primary-light-7: #91caff;
+  --el-color-primary-light-8: #bae0ff;
+  --el-color-primary-light-9: #eaf3ff;
+  --el-color-primary-dark-2: #0958d9;
+
+  --el-color-success: #10b981;
+  --el-color-warning: #f59e0b;
+  --el-color-danger: #ff4d5a;
+  --el-color-info: #64748b;
+
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f4f7fb;
+  --el-text-color-primary: #0f172a;
+  --el-text-color-regular: #334155;
+  --el-text-color-secondary: #64748b;
+  --el-border-color: #dde6f2;
+  --el-border-color-light: #eaf0f8;
+  --el-border-color-lighter: #f1f5fb;
+  --el-fill-color-light: #f1f6fc;
+  --el-border-radius-base: 8px;
+  --el-font-family: var(--zl-font-sans);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--zl-bg-page);
+  color: var(--zl-text-primary);
+  font-family: var(--zl-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.admin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-page-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--zl-text-primary);
+  letter-spacing: -0.02em;
+}
+
+.admin-card {
+  background: var(--zl-bg-surface);
+  border: 1px solid var(--zl-border);
+  border-radius: var(--zl-radius-md);
+  padding: 20px 22px;
+  box-shadow: var(--zl-shadow-xs);
+}
+
+.el-table {
+  --el-table-header-bg-color: #f7faff;
+  --el-table-header-text-color: #475569;
+  --el-table-row-hover-bg-color: #f4f9ff;
+  --el-table-border-color: #eaf0f8;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.el-dialog {
+  border-radius: 16px !important;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}

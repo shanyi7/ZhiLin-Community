@@ -2,7 +2,7 @@
     <div class="user-info">
         <div class="header">
             <h3>基本信息</h3>
-            <el-button link type="primary" @click="editProfile">
+            <el-button v-if="isOwnProfile" link type="primary" @click="editProfile">
                 <el-icon>
                     <Edit />
                 </el-icon>
@@ -13,10 +13,10 @@
             <el-col :span="6">{{ item.label }}</el-col>
             <el-col :span="18">{{ item.value }}</el-col>
         </el-row>
-        <hr style="margin: 20px 0; border: none; height: 0.5px; background-color: #ddd;">
+        <hr style="margin: 20px 0; border: none; height: 1px; background-color: var(--zl-border-light);">
         <div class="header">
-            <h3>社区信息</h3>
-            <el-button link type="primary" @click="editProfile">
+            <h3>更多资料</h3>
+            <el-button v-if="isOwnProfile" link type="primary" @click="editProfile">
                 <el-icon>
                     <Edit />
                 </el-icon>
@@ -31,14 +31,19 @@
 </template>
 
 <script setup>
-import { reactive, computed, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { reactive, computed, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
+import { Edit } from '@element-plus/icons-vue';
+import { useUserStore } from '@/stores/user';
 import axios from '@/services/axios'
 
 
+const route = useRoute();
 const router = useRouter();
-const chatNumber = JSON.parse(localStorage.getItem('userInfo')).chatNumber;
+const userStore = useUserStore();
+const chatNumber = computed(() => route.params.chatNumber || userStore.userInfo.chatNumber);
+const isOwnProfile = computed(() => String(chatNumber.value || '') === String(userStore.userInfo.chatNumber || ''));
 const state = reactive({
     userInfo: {
         gender: '',
@@ -68,16 +73,19 @@ const basicInfo = computed(() => [
 ]);
 
 const communityInfo = computed(() => [
-    { label: '隶属社区', value: state.userInfo.community || '暂无' },
-    { label: '详细地址', value: state.userInfo.local || '暂无' },
+    { label: '兴趣圈子', value: state.userInfo.community || '暂未填写' },
+    { label: '常驻地点', value: state.userInfo.local || '暂未填写' },
 ]);
+watch(chatNumber, () => {
+    if (chatNumber.value) loadUserInfo();
+});
 onMounted(async () => {
     await loadUserInfo();
 });
 const loadUserInfo = async () => {
     try {
         state.loading = true;
-        const { data } = await axios.get(`/user/info/${chatNumber}`);
+        const { data } = await axios.get(`/user/info/${chatNumber.value}`);
         state.userInfo = {
             gender: genderConverter.toCN(data.gender),
             briefing: data.briefing || '这个人很懒，什么都没留下~',
@@ -114,7 +122,7 @@ const genderConverter = {
 }
 const handleApiError = (error, defaultMsg) => {
     console.error('API Error:', error);
-    const message = error.response?.data?.message || defaultMsg;
+    const message = error.response?.data?.msg || error.response?.data?.message || defaultMsg;
     ElMessage.error(message);
 };
 </script>

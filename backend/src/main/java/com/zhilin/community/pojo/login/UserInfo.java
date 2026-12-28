@@ -11,5 +11,7 @@ import lombok.NoArgsConstructor;
 public class UserInfo {
     private Integer userId;         //用户ID
     private String chatNumber;      //社区账号
+    private String nickname;        //用户昵称
     private String avatarUrl;       //头像url
+    private String role;            //用户角色
 }

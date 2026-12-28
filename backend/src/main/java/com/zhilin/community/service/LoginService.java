@@ -101,10 +101,15 @@ public class LoginService {
 
     private UserInfo buildUserInfo(User user) {
         Information info = userService.getInformationByUserId(user.getUserId());
+        String nickname = (info != null && info.getNickname() != null && !info.getNickname().isBlank())
+                ? info.getNickname()
+                : user.getChatNumber();
         return new UserInfo(
                 user.getUserId(),
                 user.getChatNumber(),
-                info != null ? info.getAvatarUrl() : "/default_avatar.png"
+                nickname,
+                info != null ? info.getAvatarUrl() : "/default_avatar.png",
+                user.getRole() != null ? user.getRole() : "user"
         );
     }
 

@@ -1,492 +1,501 @@
-<!-- 公告页头组件 -->
-<!-- 包括：logo、导航栏、搜索框、用户信息下拉菜单等。 -->
 <template>
-    <el-container>
-        <el-header class="header">
-            <div class="logo" @click="goToHome">
-                <img src="@/assets/images/logo/mini.jpg" alt="Logo"
-                    style="height: 45px; margin-right: 15px;margin-bottom: 8px;" />
-                <span class="title">智邻在线交流社区</span>
-            </div>
-            <div class="menu-wrapper">
-                <el-menu :default-active="activeIndex" class="nav-menu" mode="horizontal" background-color="#1a2b3c"
-                    text-color="white" active-text-color="#0078D4" router>
-                    <el-input v-model="searchQuery" placeholder="搜索..." prefix-icon="Search"
-                        style="width: 180px;"></el-input>
-                    <el-menu-item index="/hub/shopping">社区商城</el-menu-item>
-                    <el-menu-item index="/hub/dynamics">社区动态</el-menu-item>
-                    <el-menu-item index="/hub/events">活动资讯</el-menu-item>
-                    <el-menu-item index="/hub/news">新闻热点</el-menu-item>
-                    <el-sub-menu index="more">
-                        <template #title>更多</template>
-                        <el-menu-item index="/hub/help" class="more-item">帮助</el-menu-item>
-                        <el-menu-item index="/hub/feedback" class="more-item">反馈</el-menu-item>
-                    </el-sub-menu>
+  <div class="hub-shell">
+    <!-- 现代青年社区顶栏：纯白通透 + 晴空蓝品牌标 + 居中搜索 + 一键发动态 -->
+    <header class="hub-header">
+      <div class="header-inner">
+        <div class="header-left">
+          <BrandMark @click="goToHome" />
+        </div>
 
-                    <div class="message-info">
-                        <!-- 消息通知下拉菜单 -->
-                        <el-dropdown @command="MessageCommand" style="margin-left: auto;">
-                            <el-badge :is-dot="totalUnread > 0" class="item">
-                                <el-icon size="24" class="bell-icon">
-                                    <Bell />
-                                </el-icon>
-                            </el-badge>
-                            <template #dropdown>
-                                <el-dropdown-menu>
-                                    <el-dropdown-item command="whisper">
-                                        <el-icon>
-                                            <Message />
-                                        </el-icon>我的私信
-                                        <el-badge class="mark" :value="unreadCounts.whisper" />
-                                    </el-dropdown-item>
-                                    <el-dropdown-item command="interaction" divided>
-                                        <el-icon>
-                                            <ChatDotRound />
-                                        </el-icon>评论互动
-                                        <el-badge class="mark" :value="unreadCounts.interaction" />
-                                    </el-dropdown-item>
-                                    <el-dropdown-item command="like" divided>
-                                        <LikeOutlined style="margin-right: 5px;" />收到的赞
-                                        <el-badge class="mark" :value="unreadCounts.like" :max="99" />
-                                    </el-dropdown-item>
-                                    <el-dropdown-item command="notification" divided>
-                                        <el-icon>
-                                            <Notification />
-                                        </el-icon>系统通知
-                                        <el-badge class="mark" :value="unreadCounts.notification" />
-                                    </el-dropdown-item>
-                                </el-dropdown-menu>
-                            </template>
-                        </el-dropdown>
-                    </div>
-                    <!-- 用户头像和个人中心下拉菜单 -->
-                    <div class="user-info" style="float: right;">
-                        <el-dropdown @command="handleCommand" style="margin-left: auto;">
-                            <span class="el-dropdown-link">
-                                <img :src="userStore.userInfo.avatarUrl" alt="User Avatar"
-                                    @error="(e) => e.target.src = defaultAvatar"
-                                    style="height: 40px; width: 40px; border-radius: 50%;" />
-                            </span>
-                            <template #dropdown>
-                                <el-dropdown-menu>
-                                    <el-dropdown-item command="profile"><el-icon>
-                                            <User />
-                                        </el-icon>个人中心</el-dropdown-item>
-                                    <el-dropdown-item command="settings" divided><el-icon>
-                                            <Setting />
-                                        </el-icon>账号设置</el-dropdown-item>
-                                    <el-dropdown-item command="logout" divided>
-                                        <el-icon style="color: #ff4d4f;">
-                                            <SwitchButton />
-                                        </el-icon>
-                                        <span style="color: #ff4d4f;"> 退出登录</span>
-                                    </el-dropdown-item>
-                                </el-dropdown-menu>
-                            </template>
-                        </el-dropdown>
-                    </div>
-                </el-menu>
-            </div>
-        </el-header>
-        <el-main class="main-content">
-            <router-view></router-view>
-        </el-main>
-    </el-container>
+        <div class="header-search">
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜日常趣事、校园话题、有趣灵魂..."
+            clearable
+            class="youth-search"
+            @keyup.enter="handleSearch"
+            @clear="handleClearSearch"
+          >
+            <template #prefix>
+              <el-icon class="search-icon"><Search /></el-icon>
+            </template>
+          </el-input>
+        </div>
+
+        <div class="header-right">
+          <button type="button" class="quick-post-btn" @click="focusComposer">
+            <el-icon :size="15"><EditPen /></el-icon>
+            <span>写一条</span>
+          </button>
+
+          <el-tooltip content="私信" placement="bottom">
+            <button class="icon-btn" aria-label="私信" @click="MessageCommand('whisper')">
+              <el-badge
+                :value="notifyStore.unreadCounts.whisper"
+                :hidden="!notifyStore.unreadCounts.whisper"
+                :max="99"
+              >
+                <el-icon :size="19"><ChatDotRound /></el-icon>
+              </el-badge>
+            </button>
+          </el-tooltip>
+
+          <el-dropdown trigger="click" @command="MessageCommand">
+            <button class="icon-btn" aria-label="通知">
+              <el-badge :is-dot="notifyStore.totalUnread > 0">
+                <el-icon :size="19"><Bell /></el-icon>
+              </el-badge>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="whisper">
+                  <div class="notify-row">
+                    <span><el-icon><Message /></el-icon> 私信聊天</span>
+                    <span v-if="notifyStore.unreadCounts.whisper" class="count-num">
+                      {{ notifyStore.unreadCounts.whisper }}
+                    </span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item command="interaction">
+                  <div class="notify-row">
+                    <span><el-icon><ChatDotRound /></el-icon> 评论互动</span>
+                    <span v-if="notifyStore.unreadCounts.interaction" class="count-num">
+                      {{ notifyStore.unreadCounts.interaction }}
+                    </span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item command="like">
+                  <div class="notify-row">
+                    <span><el-icon><Star /></el-icon> 收到的赞</span>
+                    <span v-if="notifyStore.unreadCounts.like" class="count-num">
+                      {{ notifyStore.unreadCounts.like }}
+                    </span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item command="notification">
+                  <div class="notify-row">
+                    <span><el-icon><Notification /></el-icon> 系统通知</span>
+                    <span v-if="notifyStore.unreadCounts.notification" class="count-num">
+                      {{ notifyStore.unreadCounts.notification }}
+                    </span>
+                  </div>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+
+          <el-dropdown trigger="click" @command="handleCommand">
+            <button class="user-trigger">
+              <img
+                :src="userStore.userInfo.avatarUrl || defaultAvatar"
+                alt="头像"
+                class="header-avatar"
+                @error="(e) => (e.target.src = defaultAvatar)"
+              />
+              <span class="header-nickname">{{ userStore.displayName }}</span>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">
+                  <el-icon><User /></el-icon>个人主页
+                </el-dropdown-item>
+                <el-dropdown-item command="settings">
+                  <el-icon><Setting /></el-icon>账号安全
+                </el-dropdown-item>
+                <el-dropdown-item command="logout" divided>
+                  <el-icon style="color: var(--zl-danger)"><SwitchButton /></el-icon>
+                  <span style="color: var(--zl-danger)">退出登录</span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+
+          <button class="mobile-menu-btn" aria-label="菜单" @click="mobileDrawerOpen = true">
+            <el-icon :size="20"><Menu /></el-icon>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <el-drawer v-model="mobileDrawerOpen" title="智邻 ZHILIN" size="260px" direction="rtl">
+      <div class="drawer-body">
+        <el-input
+          v-model="searchQuery"
+          placeholder="搜索趣事与话题..."
+          clearable
+          @keyup.enter="handleSearch(); mobileDrawerOpen = false"
+        >
+          <template #prefix><el-icon><Search /></el-icon></template>
+        </el-input>
+
+        <div class="drawer-links">
+          <button class="drawer-link" @click="navigateDrawer('/hub/initial/hot')">发现广场</button>
+          <button class="drawer-link" @click="navigateDrawer('/hub/initial/recommend')">最新动态</button>
+          <button class="drawer-link" @click="navigateDrawer('/hub/dynamics')">我的关注</button>
+          <button class="drawer-link" @click="navigateDrawer('/hub/news')">社区公告</button>
+          <button class="drawer-link" @click="MessageCommand('whisper'); mobileDrawerOpen = false">私信聊天</button>
+          <button class="drawer-link" @click="handleCommand('profile'); mobileDrawerOpen = false">个人主页</button>
+          <button class="drawer-link" @click="handleCommand('settings'); mobileDrawerOpen = false">账号安全</button>
+        </div>
+      </div>
+    </el-drawer>
+
+    <main class="hub-main">
+      <router-view />
+    </main>
+  </div>
 </template>
 
 <script setup>
-import { ref, watch, onMounted, computed } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { LikeOutlined } from '@ant-design/icons-vue';
+import { ref, watch, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  Search,
+  Bell,
+  Message,
+  ChatDotRound,
+  Notification,
+  Star,
+  User,
+  Setting,
+  SwitchButton,
+  Menu,
+  EditPen
+} from '@element-plus/icons-vue'
+import BrandMark from '@/components/common/BrandMark.vue'
 import { useUserStore } from '@/stores/user'
-import axios from '@/services/axios'
+import { useNotifyStore } from '@/stores/notify'
+import { logout as logoutApi } from '@/api/auth'
+import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
-const userStore = useUserStore();
-const route = useRoute();
-const router = useRouter();
-const activeIndex = ref(route.path); // 初始化为当前路由路径
-const searchQuery = ref('');
-const defaultAvatar = require('@/assets/images/avatar/default.jpg');
-const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
-const chatNumber = userInfo.chatNumber || '';
-// 未读数量状态
-const unreadCounts = ref({
-    whisper: 0,
-    interaction: 0,
-    like: 0,
-    notification: 0
+const userStore = useUserStore()
+const notifyStore = useNotifyStore()
+const route = useRoute()
+const router = useRouter()
+
+const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const mobileDrawerOpen = ref(false)
+
+onMounted(async () => {
+  userStore.initFromLocalStorage()
+  await Promise.allSettled([userStore.syncProfile(), notifyStore.fetchUnreadCounts()])
 })
 
-onMounted(() => {
-    userStore.initFromLocalStorage()
-    fetchUnreadCounts()
-})
-// 监听路由变化以更新激活的菜单项
-watch(() => route.path, (newPath) => {
-    activeIndex.value = newPath;
-});
-const goToHome = () => {
-    router.push({ path: '/hub/initial' });
-};
+watch(
+  () => route.query.q,
+  (val) => {
+    searchQuery.value = typeof val === 'string' ? val : ''
+  }
+)
 
+const goToHome = () => router.push('/hub/initial')
 
-// 总未读数（用于顶部角标）
-const totalUnread = computed(() => {
-    return Object.values(unreadCounts.value).reduce((sum, val) => sum + val, 0)
-})
-// 获取未读通知数据
-const fetchUnreadCounts = async () => {
-    try {
-        const { data } = await axios.get('/notify/unread-counts', {
-            params: {
-                userId: userInfo.userId
-            }
-        })
-
-        // 更新未读计数（根据后端返回数据结构调整）
-        unreadCounts.value = {
-            whisper: data.chatUnread || 0,
-            interaction: data.interactionUnread || 0,
-            like: data.likeUnread || 0,
-            notification: data.systemUnread || 0
-        }
-    } catch (error) {
-        handleApiError(error, '获取通知数据失败')
-        // 失败时重置计数
-        unreadCounts.value = {
-            whisper: 0,
-            interaction: 0,
-            like: 0,
-            notification: 0
-        }
-    }
-}
-const handleApiError = (error, defaultMsg) => {
-    const msg = error.response?.data?.message || defaultMsg
-    ElMessage.error(msg)
+const focusComposer = async () => {
+  if (!route.path.startsWith('/hub/initial')) {
+    await router.push('/hub/initial/hot')
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+  setTimeout(() => {
+    const el = document.querySelector('.composer-input textarea')
+    el?.focus()
+  }, 120)
 }
 
-// 标记通知为已读
-const markNotificationsAsRead = async (type) => {
-    // 映射前端类型到后端类型
-    const typeMapping = {
-        // whisper: 'chat',        // 私信类型
-        interaction: 'interaction', // 评论互动
-        like: 'like',           // 点赞
-        notification: 'system'  // 系统通知
-    };
+const navigateDrawer = (path) => {
+  mobileDrawerOpen.value = false
+  router.push(path)
+}
 
-    // 获取后端对应的类型
-    const backendType = typeMapping[type] || type;
+const handleSearch = () => {
+  const keyword = searchQuery.value.trim()
+  router.push({
+    name: 'HotPosts',
+    query: keyword ? { q: keyword } : {}
+  })
+}
 
-    try {
-        // 调用标记已读API
-        await axios.put('/notify/mark-as-read', {
-            userId: userInfo.userId,
-            notifyType: backendType
-        });
+const handleClearSearch = () => {
+  if (route.query.q) {
+    router.push({ path: route.path, query: {} })
+  }
+}
 
-        // 更新本地未读计数
-        unreadCounts.value[type] = 0;
-
-    } catch (error) {
-        handleApiError(error, '标记已读失败');
-    }
-};
 const MessageCommand = async (command) => {
+  const chatNumber = userStore.userInfo.chatNumber
+  if (!chatNumber) return
+  if (command !== 'whisper') {
+    await notifyStore.markTypeRead(command)
+  }
+  const routeMap = {
+    whisper: 'Whisper',
+    interaction: 'Interaction',
+    like: 'Likes',
+    notification: 'System'
+  }
+  if (routeMap[command]) {
+    router.push({ name: routeMap[command], params: { chatNumber } })
+  }
+}
 
-    await markNotificationsAsRead(command);
-
-    switch (command) {
-        case 'whisper':
-            router.push({
-                name: 'Whisper',
-                params: { chatNumber },
-            });
-            break;
-        case 'interaction':
-            router.push({
-                name: 'Interaction',
-                params: { chatNumber },
-            });
-            break;
-        case 'like':
-            router.push({
-                name: 'Likes',
-                params: { chatNumber },
-            });
-            break;
-        case 'notification':
-            router.push({
-                name: 'System',
-                params: { chatNumber },
-            });
-            break;
-        default:
-            console.log('未定义的操作:', command);
-    }
-};
 const handleCommand = (command) => {
-    switch (command) {
-        case 'profile':
-            router.push({ name: 'UserProfile', params: { chatNumber: chatNumber } });
-            break;
-        case 'settings':
-            router.push({ path: '/hub/settings' });
-            break;
-        case 'logout':
-            logout();
-            break;
-        default:
-            console.log('未定义的操作:', command);
-    }
-};
+  const chatNumber = userStore.userInfo.chatNumber
+  if (command === 'profile') {
+    router.push({ name: 'UserProfile', params: { chatNumber } })
+  } else if (command === 'settings') {
+    router.push('/hub/settings')
+  } else if (command === 'logout') {
+    logout()
+  }
+}
 
 const logout = async () => {
+  try {
+    await ElMessageBox.confirm('确定退出当前账号？', '退出登录', {
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
     try {
-        await ElMessageBox.confirm('确定要退出吗？', '提示', {
-            confirmButtonText: '确定',
-            cancelButtonText: '取消',
-            type: 'warning'
-        });
-        try {
-            await axios.post('/logout');
-        } catch {
-            // 即使网络异常也清理本地登录态
-        }
-        ElMessage.success('退出成功');
-        localStorage.removeItem('token');
-        localStorage.removeItem('userInfo');
-        router.push({ path: '/user/login' });
-    } catch (error) {
-        // 取消退出
+      await logoutApi()
+    } catch {
+      // ignore
     }
-};
+    userStore.resetUser()
+    notifyStore.reset()
+    ElMessage.success('已退出登录')
+    router.push('/user/login')
+  } catch {
+    // cancel
+  }
+}
 </script>
 
 <style scoped>
-.header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 20px;
-    width: 100%;
-    height: 60px;
-    background-color: #1a2b3c;
-    /* 更深的背景色 */
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    /* 增加层次感 */
-    color: white;
-    position: relative;
-    overflow: hidden;
-    border-bottom: none !important;
+.hub-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--zl-bg-page);
 }
 
-.header .el-menu {
-    height: calc(100% + 1px);
-    border-bottom: none !important;
+.hub-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--zl-header-height);
+  background: var(--zl-bg-header);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--zl-border);
 }
 
-/* 移除菜单栏底部阴影线 */
-.header .el-menu::after {
-    display: none !important;
+.header-inner {
+  max-width: var(--zl-container-max);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
 }
 
-/* 确保容器高度统一 */
-.el-header {
-    --el-header-height: 60px;
-    height: var(--el-header-height);
+.header-left {
+  width: 204px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
 }
 
-.logo {
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    height: 60px;
+.header-search {
+  flex: 1;
+  max-width: 440px;
 }
 
-.title {
-    font-size: 30px;
-    font-family: 'Great Vibes', cursive;
-    letter-spacing: 2px;
-    margin: 0;
-    white-space: nowrap;
+.youth-search :deep(.el-input__wrapper) {
+  border-radius: 6px;
+  background-color: var(--zl-bg-subtle);
+  box-shadow: none !important;
+  border: 1px solid transparent;
+  padding: 2px 12px;
+  transition: background-color 0.15s, border-color 0.15s;
 }
 
-.menu-wrapper {
-    flex: 1;
-    /* 占据剩余空间 */
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    width: 100%;
-    height: 100%;
-    background-color: #1a2b3c;
+.youth-search :deep(.el-input__wrapper.is-focus),
+.youth-search :deep(.el-input__wrapper:hover) {
+  background-color: #ffffff;
+  border-color: var(--zl-blue-border);
 }
 
-.nav-menu {
-    flex-wrap: nowrap;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    justify-content: flex-end;
+.search-icon {
+  color: var(--zl-text-muted);
 }
 
-.el-sub-menu .el-menu-item {
-    width: 100%;
-    height: 100%;
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
-.mark {
-    margin-top: 5px;
-    margin-left: 10px;
+.quick-post-btn {
+  border: none;
+  background: var(--zl-blue);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 7px 16px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.15s;
 }
 
-.item {
-    margin-left: 5px;
-    margin-right: 10px;
+.quick-post-btn:hover {
+  background: var(--zl-blue-hover);
+  transform: translateY(-1px);
 }
 
-.bell-icon {
-    color: white;
-    transition: color 0.2s;
-
-    /* 添加颜色过渡效果 */
-    &:hover {
-        color: #0078D4 !important;
-    }
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--zl-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
 }
 
-.message-info .message-inner {
-    display: flex;
-    align-items: center;
-    position: relative;
-    margin-right: 20px;
-    height: 100%;
-    justify-content: space-between;
+.icon-btn:hover {
+  color: var(--zl-text-primary);
+  background: var(--zl-bg-subtle);
 }
 
-.user-info .user-info-inner {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    justify-content: space-between;
+.user-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 0.15s;
 }
 
-.user-info img {
-    transition: transform 0.3s, box-shadow 0.3s;
-
-    &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 2px 8px rgba(0, 120, 212, 0.3);
-    }
+.user-trigger:hover {
+  background: var(--zl-bg-subtle);
 }
 
-.user-info .el-dropdown-link {
-    transition: transform 0.2s;
-
-    &:hover {
-        transform: scale(1.05);
-    }
+.header-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--zl-blue-border);
 }
 
-.avatar-with-border {
-    border: 2px solid #606266;
-    background-color: #909399;
-    color: white;
-    padding: 5px;
-    border-radius: 50%;
+.header-nickname {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--zl-text-primary);
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.main-content {
-    background-color: #f0f2f5d5;
+.notify-row {
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-/* 菜单项悬浮效果优化 */
-:deep(.el-menu-item),
-:deep(.el-sub-menu__title) {
-    transition: all 0.3s ease-in-out;
-    position: relative;
-    overflow: hidden;
-
-    &:hover {
-        background-color: #34495e !important;
-        color: #0078D4 !important;
-
-        /* 悬浮时下方显示高亮条 */
-        &::after {
-            /* 使用 ::after 替代 ::before */
-            content: '';
-            position: absolute;
-            left: 0;
-            bottom: 0;
-            /* 将高亮条放置于底部 */
-            height: 2px;
-            /* 高亮条的高度 */
-            width: 100%;
-            /* 设置宽度为100%以覆盖整个底部 */
-            background-color: #0078D4;
-            transform: translateY(100%);
-            transition: transform 0.2s ease-out;
-            transform: translateY(0);
-            /* 默认位置在底部 */
-        }
-
-        /* 图标颜色跟随文字变化 */
-        .el-icon {
-            color: #0078D4 !important;
-        }
-    }
-
-    /* 微交互动画 */
-    &::after {
-        /* 同样使用 ::after */
-        content: '';
-        position: absolute;
-        left: 0;
-        bottom: 0;
-        height: 2px;
-        width: 100%;
-        background-color: #0078D4;
-        transform: translateY(100%);
-        transition: transform 0.2s ease-out;
-    }
+.notify-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-/* 子菜单标题悬浮效果保持不变 */
-:deep(.el-menu-item:hover) {
-    .el-sub-menu__title {
-        background-color: #34495e !important;
-        color: #0078D4 !important;
-
-        .el-icon {
-            color: #0078D4 !important;
-        }
-    }
+.count-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--zl-coral);
 }
 
-/* 菜单项激活状态保持 */
-:deep(.el-menu-item.is-active) {
-    background-color: #34495e !important;
-    color: #0078D4 !important;
-
-    &::after {
-        /* 确保激活状态下也有相同的高亮条 */
-        transform: translateY(50%);
-    }
-
-    .el-icon {
-        color: #0078D4 !important;
-    }
+.mobile-menu-btn {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: var(--zl-bg-subtle);
+  color: var(--zl-text-primary);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
-</style>
-<style>
-.el-menu--collapse .el-menu .el-submenu,
-.el-menu--popup {
-    min-width: 100px;
-    padding-left: 8px;
+
+.hub-main {
+  flex: 1;
+  width: 100%;
+}
+
+.drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.drawer-links {
+  display: flex;
+  flex-direction: column;
+}
+
+.drawer-link {
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--zl-border-light);
+  background: transparent;
+  padding: 13px 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--zl-text-primary);
+  cursor: pointer;
+}
+
+@media (max-width: 1024px) {
+  .header-left {
+    width: auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .header-inner {
+    padding: 0 16px;
+  }
+
+  .header-search,
+  .header-nickname,
+  .quick-post-btn span {
+    display: none;
+  }
+
+  .quick-post-btn {
+    padding: 8px 10px;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
 }
 </style>

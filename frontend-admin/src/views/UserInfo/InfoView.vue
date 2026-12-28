@@ -131,7 +131,7 @@
 <script setup>
 import { reactive, ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import axios from '@/http/axios'
+import { getUserInfos, updateUserInfo, deleteAccount } from '@/api/admin'
 
 const defaultAvatar = require('@/assets/image/source/default.jpg')
 
@@ -191,7 +191,7 @@ const fetchUsers = async () => {
       gender: searchForm.gender || undefined,
       community: searchForm.community || undefined
     }
-    const res = await axios.get('/admin/users/info', { params })
+    const res = await getUserInfos(params)
     if (res.code === 1 && res.data) {
       tableData.value = res.data.list
       pagination.total = res.data.total
@@ -280,7 +280,7 @@ const submitEditForm = async () => {
       community: editForm.community || '',
       address: editForm.address || ''
     }
-    const res = await axios.put(`/admin/users/${editForm.userId}/info`, payload)
+    const res = await updateUserInfo(editForm.userId, payload)
     if (res.code === 1) {
       ElMessage.success('用户资料修改成功')
       editDialogVisible.value = false
@@ -304,7 +304,7 @@ const deleteRow = async (row) => {
       cancelButtonText: '取消',
       type: 'warning'
     })
-    const res = await axios.delete(`/admin/accounts/${row.userId}`)
+    const res = await deleteAccount(row.userId)
     if (res.code === 1) {
       ElMessage.success('删除成功')
       fetchUsers()
@@ -323,10 +323,11 @@ onMounted(fetchUsers)
 
 <style scoped>
 .page-card {
-  background: #fff;
-  border-radius: 10px;
+  background: var(--zl-bg-surface);
+  border: 1px solid var(--zl-border);
+  border-radius: var(--zl-radius-md);
   padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--zl-shadow-xs);
 }
 
 .search-form {

@@ -18,6 +18,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.io.IOException;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Component
 @Slf4j
@@ -27,10 +28,18 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
     private static final Set<String> ADMIN_ONLY_EXACT_PATHS = Set.of(
             "/user/accounts",
             "/user/info",
+            "/comments/all"
+    );
+
+    private static final Set<String> PUBLIC_GET_EXACT_PATHS = Set.of(
+            "/posts/hot",
             "/posts/all",
-            "/comments/all",
+            "/posts/comments",
+            "/comments/replies",
             "/notify/declare"
     );
+
+    private static final Pattern PUBLIC_POST_DETAIL_PATTERN = Pattern.compile("^/posts/\\d+$");
 
     private final ObjectMapper objectMapper;
     private final TokenRevocationService tokenRevocationService;
@@ -43,13 +52,19 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
             return true;
         }
 
+        String uri = request.getRequestURI();
+        boolean isPublicRead = isPublicReadRequest(request.getMethod(), uri);
+
         String token = JwtUtils.extractRawToken(
                 request.getHeader("Authorization"),
                 request.getHeader("token")
         );
 
         if (!StringUtils.hasText(token)) {
-            log.debug("未携带Token，拦截路径: {}", request.getRequestURI());
+            if (isPublicRead) {
+                return true;
+            }
+            log.debug("未携带Token，拦截路径: {}", uri);
             writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "NOT_LOGIN");
             return false;
         }
@@ -58,13 +73,19 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
         try {
             claims = JwtUtils.parseJWT(token);
         } catch (Exception e) {
-            log.debug("Token解析失败，路径: {}, 原因: {}", request.getRequestURI(), e.getMessage());
+            if (isPublicRead) {
+                return true;
+            }
+            log.debug("Token解析失败，路径: {}, 原因: {}", uri, e.getMessage());
             writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "NOT_LOGIN");
             return false;
         }
 
         if (tokenRevocationService.isRevoked(token, claims)) {
-            log.debug("Token已失效或已被吊销，路径: {}", request.getRequestURI());
+            if (isPublicRead) {
+                return true;
+            }
+            log.debug("Token已失效或已被吊销，路径: {}", uri);
             writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "NOT_LOGIN");
             return false;
         }
@@ -73,7 +94,6 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
         Integer userId = idClaim instanceof Number num ? num.intValue() : Integer.valueOf(String.valueOf(idClaim));
         String chatNumber = claims.get("chat_number", String.class);
         String role = claims.get("role", String.class);
-        String uri = request.getRequestURI();
 
         if (isAdminOnlyPath(uri) && !"admin".equals(role)) {
             log.warn("非管理员尝试访问管理接口: {}, userId={}, role={}", uri, userId, role);
@@ -87,6 +107,13 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
         request.setAttribute("currentChatNumber", chatNumber);
         request.setAttribute("currentUserRole", authUser.role());
         return true;
+    }
+
+    private boolean isPublicReadRequest(String method, String uri) {
+        if (!HttpMethod.GET.matches(method)) {
+            return false;
+        }
+        return PUBLIC_GET_EXACT_PATHS.contains(uri) || PUBLIC_POST_DETAIL_PATTERN.matcher(uri).matches();
     }
 
     private boolean isAdminOnlyPath(String uri) {

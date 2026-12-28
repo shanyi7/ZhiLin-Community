@@ -37,6 +37,12 @@ const routes = [
         meta: { title: '修改密码' }
     },
     {
+        path: '/post/:id',
+        name: 'PostDetail',
+        component: () => import('@/components/posts/PostDetail.vue'),
+        meta: { title: '动态详情' }
+    },
+    {
         path: '/hub',
         redirect: '/hub/initial',
         component: () => import('@/views/HubView.vue'),
@@ -53,7 +59,7 @@ const routes = [
                     requiresAuth: true,
                     title: '社区首页'
                 },
-                redirect: { name: 'FollowedPosts' },
+                redirect: { name: 'HotPosts' },
                 children: [
                     {
                         path: '',
@@ -91,15 +97,6 @@ const routes = [
                 meta: {
                     requiresAuth: true,
                     title: '社区动态'
-                }
-            },
-            {
-                path: '/post/:id',
-                name: 'PostDetail',
-                component: () => import('@/components/posts/PostDetail.vue'),
-                meta: {
-                    requiresAuth: true,
-                    title: '帖子详情'
                 }
             },
             {
@@ -286,6 +283,12 @@ const routes = [
             },
         ]
     },
+    {
+        path: '/:pathMatch(.*)*',
+        name: 'NotFound',
+        component: () => import('@/views/NotFoundView.vue'),
+        meta: { title: '页面未找到' }
+    }
 ]
 
 const router = createRouter({
@@ -296,22 +299,24 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
     // 设置页面标题
     if (to.meta.title) {
-        document.title = `${to.meta.title} | 社区平台`
+        document.title = `${to.meta.title} · 智邻社区`
     } else {
-        document.title = '社区平台' // 默认标题
+        document.title = '智邻社区'
     }
 
-    // 登录验证逻辑
-    const publicPages = ['/user/welcome', '/user/login', '/user/register', '/user/reset'];
+    // 登录验证逻辑（保留回跳地址 redirect）
     const authRequired = to.matched.some(record => record.meta?.requiresAuth);
     const loggedIn = localStorage.getItem('token') !== null;
 
-    if (!publicPages.includes(to.path) && authRequired && !loggedIn) {
+    if (authRequired && !loggedIn) {
         ElMessage({
-            message: '请先登录',
+            message: '请先登录后访问',
             type: 'warning'
         });
-        next('/user/login');
+        next({
+            path: '/user/login',
+            query: { redirect: to.fullPath }
+        });
     } else {
         next();
     }

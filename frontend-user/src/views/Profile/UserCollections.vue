@@ -87,10 +87,13 @@
 <script setup>
 import { ref, onMounted, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { ChatDotRound, Remove } from '@element-plus/icons-vue'
 import { MoreOutlined, LikeFilled, LikeOutlined, StarFilled, StarOutlined } from '@ant-design/icons-vue'
-import axios from '@/services/axios'
+import { getCollectionsPosts, toggleStar } from '@/api/post'
+import { useUserStore } from '@/stores/user'
 import { formatTime } from '@/utils/helpers'
 
+const userStore = useUserStore()
 const posts = ref([])
 const loading = ref(false)
 const pagination = reactive({
@@ -98,24 +101,21 @@ const pagination = reactive({
     pageSize: 5,
     total: 0
 });
-const currentUserId = ref(JSON.parse(localStorage.getItem('userInfo')).userId);
 
-// 获取帖子列表
+// 获取收藏列表
 const fetchPosts = async () => {
     if (loading.value) return
     try {
         loading.value = true
-        const { data } = await axios.get('/posts/collections', {
-            params: {
-                userId: currentUserId.value,
-                pageNum: pagination.currentPage,
-                pageSize: pagination.pageSize,
-            }
+        const { data } = await getCollectionsPosts({
+            userId: userStore.userInfo.userId,
+            pageNum: pagination.currentPage,
+            pageSize: pagination.pageSize,
         })
-        posts.value = data.list.map(mapApiData)
-        pagination.total = data.total
+        posts.value = (data?.list || []).map(mapApiData)
+        pagination.total = data?.total || 0
     } catch (err) {
-        ElMessage.error('加载帖子失败')
+        ElMessage.error('加载收藏失败')
         console.error(err)
     } finally {
         loading.value = false
@@ -124,14 +124,14 @@ const fetchPosts = async () => {
 // API数据转换
 const mapApiData = (item) => ({
     id: item.postId,
-    author: item.nickname,
+    author: item.nickname || '匿名用户',
     content: item.content,
-    likesCount: item.likes,
-    commentsCount: item.comments,
-    starsCount: item.stars,
-    time: new Date(item.collectionTime).getTime(),
-    image: item.images[0],
-    liked: item.liked,
+    likesCount: item.likes || 0,
+    commentsCount: item.comments || 0,
+    starsCount: item.stars || 0,
+    time: item.collectionTime ? new Date(item.collectionTime).getTime() : Date.now(),
+    image: Array.isArray(item.images) ? item.images[0] || '' : '',
+    liked: !!item.liked,
     stared: true,
 })
 // 新增分页事件处理
@@ -142,27 +142,31 @@ const handleCurrentChange = (newPage) => {
 
 const handleSizeChange = (newSize) => {
     pagination.pageSize = newSize;
-    pagination.currentPage = 1  // 切换每页大小后回到第一页
+    pagination.currentPage = 1
     fetchPosts()
 }
-// 删除帖子
+// 取消收藏（调用收藏接口而非删帖接口）
 const removePost = async (id) => {
     try {
-        await ElMessageBox.confirm('确定要将该帖子移出收藏吗？', '警告', {
+        await ElMessageBox.confirm('确定要将该帖子移出收藏吗？', '移除收藏', {
+            confirmButtonText: '移出收藏',
+            cancelButtonText: '取消',
             type: 'warning',
         })
-
-        await axios.delete(`/api/posts/${id}`)
-
-        // 成功后更新本地数据
-        posts.value = posts.value.filter(post => post.id !== id)
-        ElMessage.success('删除成功')
-
-    } catch (err) {
-        if (!err.isAxiosError || err.response?.status !== 401) {
-            ElMessage.error('删除失败')
+    } catch {
+        return
+    }
+    try {
+        const res = await toggleStar({ postId: id, action: 'unstar' })
+        if (res?.code === 1) {
+            posts.value = posts.value.filter(post => post.id !== id)
+            pagination.total = Math.max(0, pagination.total - 1)
+            ElMessage.success('已移出收藏')
+        } else {
+            ElMessage.error(res?.msg || '移除失败')
         }
-        console.error(err)
+    } catch (err) {
+        ElMessage.error(err?.response?.data?.msg || '移除失败')
     }
 }
 const formatContent = (content) => {

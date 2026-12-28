@@ -17,8 +17,8 @@ public class PostServiceImpl implements PostService {
     private PostMapper postMapper;
 
     @Override
-    public List<PostResponse> selectPostsList(String nickname, String content, Instant startTime, Instant endTime) {
-        return postMapper.selectPostsList(nickname, content, startTime, endTime);
+    public List<PostResponse> selectPostsList(String nickname, String content, Instant startTime, Instant endTime, Integer viewerId) {
+        return postMapper.selectPostsList(nickname, content, startTime, endTime, viewerId);
     }
 
     @Override

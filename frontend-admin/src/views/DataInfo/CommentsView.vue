@@ -74,7 +74,7 @@
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import axios from '@/http/axios'
+import { getRemarks, deleteRemark, batchDeleteRemarks } from '@/api/admin'
 
 const searchForm = reactive({
   nickname: '',
@@ -109,7 +109,7 @@ const fetchComments = async () => {
       postId: Number.isNaN(parsedPostId) ? undefined : parsedPostId,
       content: searchForm.content || undefined
     }
-    const res = await axios.get('/comments/all', { params })
+    const res = await getRemarks(params)
     if (res.code === 1 && res.data) {
       tableData.value = res.data.list.map((remark) => ({
         ...remark,
@@ -160,7 +160,7 @@ const deleteRow = async (row) => {
       cancelButtonText: '取消',
       type: 'warning'
     })
-    const res = await axios.delete(`/admin/remarks/${row.rawKind}/${row.originId}`)
+    const res = await deleteRemark(row.rawKind, row.originId)
     if (res.code === 1) {
       ElMessage.success(`${label}已删除`)
       fetchComments()
@@ -183,7 +183,7 @@ const batchDelete = async () => {
       type: 'error'
     })
     const items = selectedRows.value.map((r) => ({ kind: r.rawKind, originId: r.originId }))
-    const res = await axios.post('/admin/remarks/batch-delete', { items })
+    const res = await batchDeleteRemarks(items)
     if (res.code === 1) {
       ElMessage.success(`已删除 ${res.data?.deletedCount ?? items.length} 条发言`)
       selectedRows.value = []
@@ -203,10 +203,11 @@ onMounted(fetchComments)
 
 <style scoped>
 .page-card {
-  background: #fff;
-  border-radius: 10px;
+  background: var(--zl-bg-surface);
+  border: 1px solid var(--zl-border);
+  border-radius: var(--zl-radius-md);
   padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--zl-shadow-xs);
 }
 
 .search-form {

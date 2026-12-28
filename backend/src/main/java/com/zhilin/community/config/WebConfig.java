@@ -65,6 +65,7 @@ public class WebConfig implements WebMvcConfigurer {
                         "/verify-code",
                         "/reset-password",
                         "/posts/hot",
+                        "/notify/declare",
                         "/uploads/**",
                         "/ws-chat/**",
                         "/ws-notice/**",

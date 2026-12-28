@@ -104,7 +104,7 @@
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import axios from '@/http/axios'
+import { getAccounts, updateAccountStatus, deleteAccount } from '@/api/admin'
 
 const searchForm = reactive({
   chatNumber: '',
@@ -149,7 +149,7 @@ const fetchAccounts = async () => {
       startDate: searchForm.registerDate?.[0] || undefined,
       endDate: searchForm.registerDate?.[1] || undefined
     }
-    const res = await axios.get('/admin/accounts', { params })
+    const res = await getAccounts(params)
     if (res.code === 1 && res.data) {
       tableData.value = res.data.list.map((user) => ({
         ...user,
@@ -203,7 +203,7 @@ const handleToggleStatus = async (row, newStatus) => {
       '状态变更确认',
       { confirmButtonText: '确定', cancelButtonText: '取消', type: newStatus === 'normal' ? 'info' : 'warning' }
     )
-    const res = await axios.patch(`/admin/accounts/${row.userId}/status`, { status: newStatus })
+    const res = await updateAccountStatus(row.userId, newStatus)
     if (res.code === 1) {
       ElMessage.success(`${actionLabel}成功`)
       fetchAccounts()
@@ -224,7 +224,7 @@ const deleteRow = async (row) => {
       '高危删除警告',
       { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'error' }
     )
-    const res = await axios.delete(`/admin/accounts/${row.userId}`)
+    const res = await deleteAccount(row.userId)
     if (res.code === 1) {
       ElMessage.success('删除成功')
       fetchAccounts()
@@ -273,10 +273,11 @@ onMounted(fetchAccounts)
 
 <style scoped>
 .page-card {
-  background: #fff;
-  border-radius: 10px;
+  background: var(--zl-bg-surface);
+  border: 1px solid var(--zl-border);
+  border-radius: var(--zl-radius-md);
   padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--zl-shadow-xs);
 }
 
 .search-form {

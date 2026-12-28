@@ -11,12 +11,17 @@ const service = axios.create({
 let isRedirectingToLogin = false
 
 const handleUnauthorized = () => {
+    const hadToken = Boolean(localStorage.getItem('token'))
     localStorage.removeItem('token')
     localStorage.removeItem('userInfo')
-    if (!isRedirectingToLogin && router.currentRoute.value.path !== '/user/login') {
+    const currentRoute = router.currentRoute.value
+    if (!isRedirectingToLogin && currentRoute.path !== '/user/login') {
         isRedirectingToLogin = true
-        ElMessage.warning('登录状态已失效，请重新登录')
-        router.push('/user/login').finally(() => {
+        ElMessage.warning(hadToken ? '登录状态已失效，请重新登录' : '请先登录后再操作')
+        const target = currentRoute.fullPath && !currentRoute.path.startsWith('/user/')
+            ? { path: '/user/login', query: { redirect: currentRoute.fullPath } }
+            : '/user/login'
+        router.push(target).finally(() => {
             setTimeout(() => {
                 isRedirectingToLogin = false
             }, 1000)

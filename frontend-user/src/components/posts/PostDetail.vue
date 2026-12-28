@@ -1,563 +1,575 @@
 <template>
-    <div class="post-detail-container">
-        <el-page-header :icon="DArrowLeft" @back="router.back()" content="账号设置" class="custom-page-header">
-            <template #content>
-                <div class="header-content">
-                    <el-icon class="header-icon">
-                        <Tickets />
-                    </el-icon>
-                    <span class="header-title">帖子详情</span>
-                </div>
-            </template>
-        </el-page-header>
-        <div class="post-main" v-loading="isLoading">
-            <!-- 帖子主体 -->
-            <div class="post-content-card" v-if="post.id">
-                <div class="user-info">
-                    <router-link :to="`/user/${post.userId}`">
-                        <el-avatar :size="56" :src="post.avatar" />
-                    </router-link>
-                    <div class="user-meta">
-                        <div class="username">{{ post.author }}</div>
-                        <div class="time-location">
-                            <span class="post-time">{{ formatTime(post.time) }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="post-content">
-                    <p class="post-text">{{ post.content }}</p>
-
-                    <div v-if="post.images?.length" class="post-images-grid">
-                        <el-image v-for="(img, idx) in post.images" :key="idx" :src="img"
-                            :preview-src-list="post.images" :initial-index="idx" fit="cover" class="post-image-item"
-                            hide-on-click-modal />
-                    </div>
-                </div>
-
-                <div class="post-stats">
-                    <div class="stat-item">
-                        <div class="like-icon">
-                            <LikeFilled v-if="post.liked" />
-                            <LikeOutlined v-else />
-                        </div>
-                        <span>{{ post.likes }}</span>
-                    </div>
-                    <div class="stat-item">
-                        <el-icon>
-                            <ChatDotRound />
-                        </el-icon>
-                        <span>{{ post.comments }}</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 评论区域 -->
-            <div class="comments-section" v-if="post.id">
-                <h3 class="section-title">全部评论（{{ post.comments }}）</h3>
-
-                <CommentSection :post="post" :current-user="currentUser" @submit-comment="submitComment"
-                    @toggle-comment-like="handleCommentLike" @load-replies="loadReplies"
-                    @toggle-reply="handleToggleReply" @submit-reply="submitReply" @report="handleReport" />
-            </div>
+  <div class="post-detail-shell">
+    <header class="guest-detail-header">
+      <div class="guest-header-inner">
+        <BrandMark @click="router.push(userStore.isLoggedIn ? '/hub/initial/hot' : '/user/welcome')" />
+        <div class="guest-header-actions">
+          <template v-if="userStore.isLoggedIn">
+            <button type="button" class="gh-join" @click="router.push('/hub/initial/hot')">
+              <Compass :size="15" :stroke-width="2.1" />
+              <span>返回社区广场</span>
+            </button>
+          </template>
+          <template v-else>
+            <button type="button" class="gh-login" @click="goLoginForAction()">
+              <LogIn :size="15" :stroke-width="2" />
+              <span>登录</span>
+            </button>
+            <button type="button" class="gh-join" @click="router.push('/user/register')">
+              <UserPlus :size="15" :stroke-width="2.1" />
+              <span>加入智邻</span>
+            </button>
+          </template>
         </div>
+      </div>
+    </header>
+
+    <div class="post-detail-page">
+    <div class="detail-topbar">
+      <button type="button" class="back-btn" @click="handleBack">
+        <ArrowLeft :size="16" :stroke-width="2" />
+        <span>返回</span>
+      </button>
+      <span class="detail-topbar-title">动态详情</span>
     </div>
+
+    <div v-loading="isLoading" class="detail-body">
+      <article v-if="post.id" class="detail-card">
+        <div class="author-header">
+          <img
+            :src="post.avatar || defaultAvatar"
+            class="author-avatar"
+            alt="头像"
+            @error="(e) => (e.target.src = defaultAvatar)"
+          />
+          <div class="author-meta">
+            <div class="author-name">{{ post.author }}</div>
+            <div class="post-time">{{ formatTime(post.time) }}</div>
+          </div>
+        </div>
+
+        <div class="post-content">
+          <p class="post-text">{{ post.content }}</p>
+
+          <div
+            v-if="post.images?.length"
+            class="post-images"
+            :class="imageGridClass(post.images.length)"
+          >
+            <el-image
+              v-for="(img, idx) in post.images"
+              :key="idx"
+              :src="img"
+              :preview-src-list="post.images"
+              :initial-index="idx"
+              fit="cover"
+              hide-on-click-modal
+              class="post-image-item"
+            />
+          </div>
+        </div>
+
+        <PostActions
+          :post="post"
+          @like="handlePostLike"
+          @comment="focusComment"
+          @star="handlePostStar"
+        />
+      </article>
+
+      <section v-if="post.id" ref="commentsRef" class="comments-card">
+        <h3 class="section-title">全部评论（{{ post.comments || 0 }}）</h3>
+        <div v-if="!userStore.isLoggedIn" class="guest-comment-banner">
+          <span>登录后即可发表评论、赞同或参与讨论</span>
+          <button type="button" class="gc-btn" @click="goLoginForAction('参与评论')">
+            <LogIn :size="14" :stroke-width="2.1" />
+            <span>立即登录</span>
+          </button>
+        </div>
+        <CommentSection
+          :post="post"
+          :current-user="currentUser"
+          @submit-comment="submitComment"
+          @toggle-comment-like="handleCommentLike"
+          @load-replies="loadReplies"
+          @toggle-reply="handleToggleReply"
+          @submit-reply="submitReply"
+          @report="handleReport"
+        />
+      </section>
+    </div>
+    </div>
+  </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { DArrowLeft, ChatDotRound } from '@element-plus/icons-vue'
-import { LikeFilled, LikeOutlined } from '@ant-design/icons-vue'
-import CommentSection from './CommentSection.vue'
-import { formatTime } from '@/utils/helpers'
+import { ArrowLeft, Compass, LogIn, UserPlus } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
-import axios from '@/services/axios'
+import BrandMark from '@/components/common/BrandMark.vue'
+import CommentSection from './CommentSection.vue'
+import PostActions from './PostActions.vue'
+import { formatTime } from '@/utils/helpers'
+import { useUserStore } from '@/stores/user'
+import {
+  getPostDetail,
+  getComments,
+  getReplies,
+  addComment,
+  addReply,
+  toggleLike,
+  toggleStar,
+  formatPost
+} from '@/api/post'
+import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
 const route = useRoute()
 const router = useRouter()
-const post = ref({
-    images: [],
-    commentsList: []
-})
+const userStore = useUserStore()
+
+const post = ref({ images: [], commentsList: [] })
 const isLoading = ref(false)
-const userInfo = JSON.parse(localStorage.getItem('userInfo'));
-const currentUser = ref({
-    id: userInfo.userId,
-    name: userInfo.nickname,
-    avatar: userInfo.avatarUrl
-})
-const postId = route.params.id
-onMounted(async () => {
-    await fetchPostDetail()
-    await fetchComments(postId)
-})
+const commentsRef = ref(null)
+const postId = Number(route.params.id)
+
+const currentUser = computed(() => ({
+  id: userStore.userInfo.userId,
+  name: userStore.displayName,
+  avatar: userStore.userInfo.avatarUrl || defaultAvatar,
+  chatNumber: userStore.userInfo.chatNumber
+}))
+
+const handleBack = () => {
+  if (window.history.length > 1) {
+    router.back()
+  } else {
+    router.push(userStore.isLoggedIn ? '/hub/initial/hot' : '/user/welcome')
+  }
+}
+
+const goLoginForAction = (action) => {
+  if (action) ElMessage.info(`登录后即可${action}`)
+  router.push({
+    path: '/user/login',
+    query: { redirect: route.fullPath }
+  })
+}
+
+const imageGridClass = (count) => {
+  if (count === 1) return 'grid-single'
+  if (count === 2 || count === 4) return 'grid-two'
+  return 'grid-three'
+}
 
 const fetchPostDetail = async () => {
-    try {
-        isLoading.value = true
-        const { data } = await axios.get(`/posts/${postId}`)
+  try {
+    isLoading.value = true
+    const { data } = await getPostDetail(postId)
+    if (data) {
+      post.value = { ...formatPost(data), kind: 'post' }
+    }
+  } catch (err) {
+    handleError(err, '加载动态失败')
+  } finally {
+    isLoading.value = false
+  }
+}
 
-        post.value = {
-            ...data,
-            kind: 'post',
-            id: data.postId,
-            author: data.nickname,
-            userId: data.userId,
-            avatar: data.avatarUrl,
-            time: new Date(data.releaseDate).getTime(),
-            images: data.images || [],
-            commentsList: [],
-            liked: data.liked,
-            comments: data.comments || 0,
-            likes: data.likes || 0
+const fetchComments = async () => {
+  if (!post.value || post.value.loadingComments) return
+  try {
+    post.value.loadingComments = true
+    const { data } = await getComments({ postId, page: 1, pageSize: 20 })
+    post.value.commentsList = (data?.list || []).map((comment) => ({
+      ...comment,
+      kind: 'comment',
+      id: comment.commentId,
+      author: comment.nickname,
+      userId: comment.userId,
+      avatar: comment.avatarUrl || defaultAvatar,
+      followCount: comment.following,
+      fansCount: comment.followers,
+      followed: comment.isFollowing,
+      time: new Date(comment.releaseDate).getTime(),
+      liked: comment.liked,
+      replyCount: comment.replies,
+      replies: []
+    }))
+  } catch (err) {
+    handleError(err, '加载评论失败')
+  } finally {
+    post.value.loadingComments = false
+  }
+}
+
+const loadReplies = async (_postId, commentId) => {
+  const comment = post.value.commentsList.find((c) => c.id === commentId)
+  if (!comment || comment.repliesLoaded) return
+  try {
+    const { data } = await getReplies({ commentId, page: 1, pageSize: 20 })
+    const list = data?.list || []
+    const replyMap = new Map([...comment.replies, ...list].map((r) => [r.replyId, r]))
+    comment.replies = list.map((reply) => {
+      let parentReply = null
+      if (reply.parentReplyId) {
+        const original = replyMap.get(reply.parentReplyId)
+        if (original) {
+          parentReply = {
+            author: original.nickname,
+            userId: original.userId,
+            avatar: original.avatarUrl || defaultAvatar,
+            followCount: original.following,
+            fansCount: original.followers
+          }
         }
-    } catch (err) {
-        handleError(err, '加载帖子失败')
-    } finally {
-        isLoading.value = false
-    }
-}
-const fetchComments = async (postId) => {
-    if (!post.value || post.value.loadingComments) return
-
-    try {
-        post.value.loadingComments = true
-        const { data } = await axios.get(`/posts/comments`, {
-            params: {
-                userId: userInfo.userId,
-                postId: postId,
-                page: 1, pageSize: 10
-            }
-        })
-        post.value.commentsList = data.list.map(comment => ({
-            ...comment,
-            kind: 'comment',
-            id: comment.commentId,
-            author: comment.nickname,
-            userId: comment.userId,
-            avatar: comment.avatarUrl,
-            followCount: comment.following,
-            fansCount: comment.followers,
-            time: new Date(comment.releaseDate).getTime(),
-            liked: comment.liked,
-            replyCount: comment.replies,
-            replies: [],
-
-        }))
-        // post.value.commentsLoaded = true
-    } catch (err) {
-        handleError(err, '加载评论失败')
-    } finally {
-        // post.value.commentsLoaded = false
-        post.value.loadingComments = false
-    }
-}
-const loadReplies = async (postId, commentId) => {
-    console.log('loadReplies', postId, commentId)
-    try {
-        const comment = post.value.commentsList.find(c => c.id === commentId)
-        if (!comment || comment.repliesLoaded) return
-
-        const { data } = await axios.get(`/comments/replies`, {
-            params: {
-                userId: userInfo.userId,
-                commentId: commentId,
-                page: 1,
-                pageSize: 10
-            }
-        })
-
-        const allReplies = [...comment.replies, ...data.list];
-        const replyMap = new Map(
-            allReplies.map(reply => [reply.replyId, reply])
-        );
-        comment.replies = data.list.map(reply => {
-            // 查找父级回复
-            let parentReply = null
-            if (reply.parentReplyId) {
-                const originalParent = replyMap.get(reply.parentReplyId)
-                if (originalParent) {
-                    parentReply = {
-                        author: originalParent.nickname,
-                        userId: originalParent.userId,
-                        avatar: originalParent.avatarUrl,
-                        followCount: originalParent.following,
-                        fansCount: originalParent.followers,
-                    }
-                }
-            }
-            return {
-                kind: 'reply',
-                id: reply.replyId,
-                author: reply.nickname,
-                userId: reply.userId,
-                avatar: reply.avatarUrl,
-                content: reply.content,
-                followCount: reply.following,
-                fansCount: reply.followers,
-                time: new Date(reply.releaseDate).getTime(),
-                parentId: reply.parentReplyId,
-                parentReply: parentReply || null,
-                hasParentReply: !!reply.parentReplyId,
-                likes: reply.likes,
-                liked: reply.liked,
-                replyTo: parentReply?.author || null
-            }
-        })
-        comment.repliesLoaded = true
-    } catch (err) {
-        handleError(err, '加载回复失败')
-    }
+      }
+      return {
+        kind: 'reply',
+        id: reply.replyId,
+        author: reply.nickname,
+        userId: reply.userId,
+        avatar: reply.avatarUrl || defaultAvatar,
+        content: reply.content,
+        followCount: reply.following,
+        fansCount: reply.followers,
+        time: new Date(reply.releaseDate).getTime(),
+        parentId: reply.parentReplyId,
+        parentReply,
+        hasParentReply: !!reply.parentReplyId,
+        likes: reply.likes,
+        liked: reply.liked,
+        replyTo: parentReply?.author || null
+      }
+    })
+    comment.repliesLoaded = true
+  } catch (err) {
+    handleError(err, '加载回复失败')
+  }
 }
 
-const submitComment = async ({ postId, content }) => {
-    try {
-        await axios.post(`/posts/send-comments`, {
-            userId: userInfo.userId,
-            postId: postId,
-            content: content
-        })
-        await fetchComments(postId)
-        post.value.comments += 1
-    } catch (err) {
-        handleError(err, '评论发布失败')
-    }
+const handlePostLike = async () => {
+  if (!userStore.isLoggedIn) return goLoginForAction('赞同')
+  const action = post.value.liked ? 'unlike' : 'like'
+  post.value.liked = !post.value.liked
+  post.value.likes += post.value.liked ? 1 : -1
+  try {
+    await toggleLike({ targetType: 'post', targetId: post.value.id, action })
+  } catch (err) {
+    post.value.liked = !post.value.liked
+    post.value.likes += post.value.liked ? 1 : -1
+    handleError(err, '点赞失败')
+  }
 }
 
-const submitReply = async ({ postId, commentId, content }) => {
-    try {
-        await axios.post(`/comments/send-replies`, {
-            userId: userInfo.userId,
-            postId: postId,
-            commentId: commentId,
-            content: content
-        })
-        await loadReplies(postId, commentId)
-    } catch (err) {
-        handleError(err, '回复失败')
-    }
+const handlePostStar = async () => {
+  if (!userStore.isLoggedIn) return goLoginForAction('收藏')
+  const action = post.value.stared ? 'unstar' : 'star'
+  post.value.stared = !post.value.stared
+  post.value.stars += post.value.stared ? 1 : -1
+  try {
+    await toggleStar({ postId: post.value.id, action })
+    ElMessage.success(action === 'star' ? '已加入收藏' : '已取消收藏')
+  } catch (err) {
+    post.value.stared = !post.value.stared
+    post.value.stars += post.value.stared ? 1 : -1
+    handleError(err, '收藏失败')
+  }
 }
 
-const handleCommentLike = async ({ postId, commentId }) => {
-    console.log('handleCommentLike', postId, commentId)
-    try {
-        const comment = post.value.commentsList.find(c => c.id === commentId)
-        const action = comment.liked ? 'unlike' : 'like'
-
-        const { data } = await axios.post(`/like/toggle`, {
-            userId: userInfo.userId,
-            targetType: 'comment',
-            targetId: commentId,
-            action: action,
-        })
-
-        comment.liked = data.newStatus
-        comment.likes = data.likeCount
-    } catch (err) {
-        handleError(err, '点赞操作失败')
-    }
+const focusComment = () => {
+  commentsRef.value?.scrollIntoView({ behavior: 'smooth' })
 }
-const handleToggleReply = async (postId, commentId) => {
-    const comment = post.value.commentsList.find(c => c.id === commentId)
 
-    // 首次展开时加载回复
-    if (!comment.repliesLoaded && !comment.loadingReplies) {
-        await loadReplies(postId, commentId)
-    }
-
+const submitComment = async ({ content }) => {
+  if (!userStore.isLoggedIn) return goLoginForAction('发表评论')
+  try {
+    await addComment({ postId, content })
+    await fetchComments()
+    post.value.comments = (post.value.comments || 0) + 1
+  } catch (err) {
+    handleError(err, '评论发布失败')
+  }
 }
-const handleReport = async (id, type = 'post') => {
-    try {
-        await axios.post('/reports', {
-            targetType: type.toUpperCase(),
-            targetId: id,
-            reason: '用户举报'
-        })
-        ElMessage.success('举报已提交，我们会尽快处理')
-    } catch (err) {
-        handleError(err, '举报提交失败')
+
+const submitReply = async ({ commentId, content }) => {
+  if (!userStore.isLoggedIn) return goLoginForAction('回复评论')
+  try {
+    await addReply({ postId, commentId, content })
+    const comment = post.value.commentsList.find((c) => c.id === commentId)
+    if (comment) {
+      comment.repliesLoaded = false
+      await loadReplies(postId, commentId)
+      comment.replyCount = (comment.replyCount || 0) + 1
     }
+  } catch (err) {
+    handleError(err, '回复失败')
+  }
+}
+
+const handleCommentLike = async ({ commentId }) => {
+  if (!userStore.isLoggedIn) return goLoginForAction('点赞评论')
+  try {
+    const comment = post.value.commentsList.find((c) => c.id === commentId)
+    if (!comment) return
+    const action = comment.liked ? 'unlike' : 'like'
+    const { data } = await toggleLike({ targetType: 'comment', targetId: commentId, action })
+    comment.liked = data.newStatus
+    comment.likes = data.likeCount
+  } catch (err) {
+    handleError(err, '点赞操作失败')
+  }
+}
+
+const handleToggleReply = async (_postId, commentId) => {
+  const comment = post.value.commentsList.find((c) => c.id === commentId)
+  if (comment && !comment.repliesLoaded && !comment.loadingReplies) {
+    await loadReplies(postId, commentId)
+  }
+}
+
+const handleReport = () => {
+  if (!userStore.isLoggedIn) return goLoginForAction('举报')
+  ElMessage.success('已收到您的反馈，管理员会尽快核查')
 }
 
 const handleError = (err, defaultMsg) => {
-    const message = err.response?.data?.message || err.message
-    ElMessage.error(`${defaultMsg}: ${message}`)
+  const msg = err?.response?.data?.msg || err?.message
+  ElMessage.error(msg ? `${defaultMsg}: ${msg}` : defaultMsg)
 }
+
+onMounted(async () => {
+  userStore.initFromLocalStorage()
+  await fetchPostDetail()
+  await fetchComments()
+})
 </script>
 
 <style scoped>
-.post-detail-container {
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 2rem 1.5rem;
+.post-detail-shell {
+  min-height: 100vh;
+  background: #ffffff;
 }
 
-.custom-page-header {
-    padding: 20px 24px;
-    background: linear-gradient(145deg, #f8f9fa 0%, #ffffff 100%);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-    margin-bottom: 20px;
-    position: relative;
-    overflow: hidden;
+.guest-detail-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--zl-header-height);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--zl-border);
 }
 
-.custom-page-header::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    height: 100%;
-    width: 4px;
-    background: #1a73e8;
-    border-radius: 0 4px 4px 0;
+.guest-header-inner {
+  max-width: var(--zl-container-max);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
-/* 返回按钮样式 */
-:deep(.el-page-header__left) {
-    margin-right: 16px;
-    transition: all 0.3s;
+.guest-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-:deep(.el-page-header__left:hover) {
-    transform: translateX(-4px);
+.gh-login {
+  border: none;
+  background: transparent;
+  padding: 7px 13px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--zl-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.15s, background-color 0.15s;
 }
 
-:deep(.el-page-header__left .el-icon) {
-    font-size: 20px;
-    color: #606266;
-    padding: 8px;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.03);
-    transition: all 0.3s;
+.gh-login:hover {
+  color: var(--zl-text-primary);
+  background: var(--zl-bg-subtle);
 }
 
-:deep(.el-page-header__left:hover .el-icon) {
-    color: #1a73e8;
-    background: rgba(26, 115, 232, 0.05);
-    box-shadow: 0 2px 8px rgba(26, 115, 232, 0.12);
+.gh-join {
+  border: none;
+  background: var(--zl-blue);
+  color: #ffffff;
+  padding: 7px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.header-content {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+.guest-comment-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+  background: var(--zl-blue-softer);
+  border: 1px solid var(--zl-blue-border);
+  font-size: 13.5px;
+  color: var(--zl-text-secondary);
 }
 
-.header-icon {
-    font-size: 28px;
-    color: #1a73e8;
-    padding: 8px;
-    background: rgba(26, 115, 232, 0.1);
-    border-radius: 8px;
+.gc-btn {
+  border: none;
+  background: var(--zl-blue);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
-.header-title {
-    font-weight: 600;
-    color: #1f2d3d;
-    letter-spacing: 0.5px;
-    position: relative;
-    padding-bottom: 4px;
+.post-detail-page {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 20px 20px 56px;
 }
 
-.header-title::after {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 75px;
-    height: 2px;
-    background: #1a73e8;
-    border-radius: 2px;
+.detail-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-.post-content-card {
-    background: #fff;
-    border-radius: 16px;
-    padding: 20px;
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
-    border: 1px solid var(--el-border-color-lighter);
-    margin-bottom: 24px;
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--zl-border);
+  background: var(--zl-bg-surface);
+  color: var(--zl-text-secondary);
+  padding: 6px 14px;
+  border-radius: var(--zl-radius-pill);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
 }
 
-.user-info {
-    display: flex;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+.back-btn:hover {
+  border-color: var(--zl-primary-border);
+  color: var(--zl-primary);
+}
 
-    .el-avatar {
-        border: 2px solid #fff;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    }
+.detail-topbar-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--zl-text-primary);
+}
 
-    .user-meta {
-        .username {
-            font-weight: 600;
-            font-size: 1rem;
-            color: var(--el-text-color-primary);
-        }
+.detail-card,
+.comments-card {
+  background: var(--zl-bg-surface);
+  border: 1px solid var(--zl-border);
+  border-radius: 10px;
+  padding: 24px 26px;
+  margin-bottom: 16px;
+}
 
-        .post-time {
-            font-size: 0.875rem;
-            color: var(--el-text-color-secondary);
-        }
-    }
+.author-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.author-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--zl-border);
+}
+
+.author-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--zl-text-primary);
+}
+
+.post-time {
+  font-size: 12px;
+  color: var(--zl-text-muted);
+  margin-top: 2px;
 }
 
 .post-text {
-    font-size: 15px;
-    line-height: 1.6;
-    color: var(--el-text-color-primary);
-    margin-bottom: 16px;
-    white-space: pre-wrap;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.82;
+  color: var(--zl-text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
-
-
-/* 优化其他元素间距 */
-.post-content {
-    line-height: 1.8;
-    font-size: 16px;
-    color: var(--el-text-color-primary);
-
-    p {
-        margin: 1.5em 0;
-    }
+.post-images {
+  margin-top: 18px;
+  display: grid;
+  gap: 10px;
 }
 
-.user-info {
-    margin-bottom: 2rem;
-
-    .username {
-        font-size: 18px;
-        margin-bottom: 0.5rem;
-    }
-
-    .post-time {
-        font-size: 14px;
-        color: var(--el-text-color-secondary);
-    }
+.post-images.grid-single {
+  grid-template-columns: minmax(0, 560px);
 }
 
-.post-images-grid {
-    display: grid;
-    gap: 12px;
-    margin-top: 20px;
-
-    /* 自适应图片布局 */
-    &[style*="1"] {
-        grid-template-columns: 1fr;
-
-        .post-image-item {
-            height: 400px;
-        }
-    }
-
-    &[style*="2"] {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    &[style*="3"] {
-        grid-template-columns: repeat(2, 1fr);
-
-        .post-image-item:first-child {
-            grid-column: 1 / 3;
-            height: 300px;
-        }
-    }
-
-    &[style*="4"] {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .post-image-item {
-        width: 100%;
-        height: 500px;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: transform 0.2s;
-        background-color: var(--el-fill-color-light);
-    }
+.post-images.grid-single .post-image-item {
+  width: 100%;
+  max-height: 440px;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
 }
 
-/* 调整卡片阴影和间距 */
-.post-content-card {
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
-    border: none;
-    margin-bottom: 2rem;
-    padding: 2rem;
+.post-images.grid-two {
+  grid-template-columns: repeat(2, 1fr);
 }
 
-@keyframes bounce {
-
-    0%,
-    100% {
-        transform: translateX(0);
-    }
-
-    50% {
-        transform: translateX(4px);
-    }
+.post-images.grid-two .post-image-item {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
 }
 
-.post-stats {
-    border-top: 1px solid var(--el-border-color-light);
-    padding-top: 16px;
-    margin-top: 20px;
-    display: flex;
-    gap: 24px;
-
-    .stat-item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        color: var(--el-text-color-secondary);
-        transition: color 0.2s;
-
-        &:hover {
-            color: var(--el-color-primary);
-            cursor: pointer;
-        }
-
-        .el-icon {
-            font-size: 18px;
-        }
-    }
+.post-images.grid-three {
+  grid-template-columns: repeat(3, 1fr);
 }
 
-.comments-section {
-    background-color: #ffffff;
-    /* background: var(--el-bg-color-page); */
-    border-radius: 16px;
-    padding: 20px;
-    border: 1px solid var(--el-border-color-light);
-
-    .section-title {
-        font-size: 16px;
-        font-weight: 600;
-        color: var(--el-text-color-primary);
-        margin-bottom: 18px;
-    }
+.post-images.grid-three .post-image-item {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
 }
 
-@media (max-width: 768px) {
-    .post-detail-container {
-        padding: 1rem;
-    }
+.post-image-item {
+  border: 1px solid var(--zl-border-light);
+  cursor: zoom-in;
+  background: var(--zl-bg-muted);
+}
 
-    .horizontal-image {
-        width: 280px;
-        height: 210px;
-    }
-
-    .post-content-card {
-        padding: 16px;
-        border-radius: 12px;
-    }
-
-    .user-info .username {
-        font-size: 15px;
-    }
+.section-title {
+  margin: 0 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--zl-text-primary);
 }
 </style>

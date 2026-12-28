@@ -107,7 +107,41 @@
     </select>
 
     <select id="selectPostsList" resultMap="postResponseMap">
-        SELECT posts.*, users.chat_number, info.nickname
+        SELECT
+            posts.*,
+            users.chat_number,
+            info.nickname,
+            info.avatar_url,
+            info.briefing,
+            info.following,
+            info.followers,
+            EXISTS (
+                SELECT 1 FROM userfollows
+                WHERE followed_id = posts.user_id
+                <if test="viewerId != null">
+                    AND follower_id = #{viewerId}
+                </if>
+                <if test="viewerId == null">
+                    AND 1 = 0
+                </if>
+            ) AS isFollowing,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM likes
+                    WHERE target_id = posts.post_id
+                      AND target_type = 'post'
+                      AND user_id = #{viewerId}
+                )
+            END AS liked,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM stars
+                    WHERE post_id = posts.post_id
+                      AND user_id = #{viewerId}
+                )
+            END AS stared
         FROM posts
         INNER JOIN information info ON posts.user_id = info.user_id
         INNER JOIN users ON posts.user_id = users.user_id
@@ -122,19 +156,31 @@
                 AND posts.release_date BETWEEN #{startTime} AND #{endTime}
             </if>
         </where>
-        ORDER BY posts.post_id ASC
+        ORDER BY posts.release_date DESC, posts.post_id DESC
     </select>
 
     <select id="selectPostsListByUserId" resultMap="postResponseMap">
-        SELECT * FROM posts
-        WHERE user_id = #{userId}
-        ORDER BY release_date DESC
+        SELECT
+            posts.*,
+            info.nickname,
+            info.avatar_url,
+            info.briefing,
+            info.following,
+            info.followers
+        FROM posts
+        INNER JOIN information info ON posts.user_id = info.user_id
+        WHERE posts.user_id = #{userId}
+        ORDER BY posts.release_date DESC, posts.post_id DESC
     </select>
 
     <select id="selectCollectionsPostList" resultMap="postResponseMap">
         SELECT
             p.*,
             info.nickname,
+            info.avatar_url,
+            info.briefing,
+            info.following,
+            info.followers,
             s.starred_at AS collection_time,
             IF(l.user_id IS NOT NULL, 'true', 'false') AS liked,
             'true' AS stared

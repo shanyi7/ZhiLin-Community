@@ -36,6 +36,7 @@ public class PostController {
 
     @GetMapping("/all")
     public Result getAllPosts(
+            @CurrentUser(required = false) AuthUser currentUser,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam(required = false) String nickname,
@@ -47,7 +48,8 @@ public class PostController {
         Instant endInstant = endDate != null
                 ? endDate.atTime(23, 59, 59, 999_999_999).atZone(ZoneOffset.UTC).toInstant()
                 : null;
-        PageInfo<PostResponse> pageInfo = dynamicService.getAllPosts(pageNum, pageSize, nickname, content, startInstant, endInstant);
+        Integer viewerId = currentUser != null ? currentUser.userId() : null;
+        PageInfo<PostResponse> pageInfo = dynamicService.getAllPosts(pageNum, pageSize, nickname, content, startInstant, endInstant, viewerId);
         return Result.success(pageInfo);
     }
 
@@ -112,11 +114,12 @@ public class PostController {
     }
 
     @GetMapping("/comments")
-    public Result getComments(@CurrentUser AuthUser currentUser,
+    public Result getComments(@CurrentUser(required = false) AuthUser currentUser,
                               @RequestParam Integer postId,
                               @RequestParam(defaultValue = "1") Integer page,
                               @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<CommentsResponse> pageInfo = commentsService.getCommentsList(currentUser.userId(), postId, page, pageSize);
+        Integer viewerId = currentUser != null ? currentUser.userId() : -1;
+        PageInfo<CommentsResponse> pageInfo = commentsService.getCommentsList(viewerId, postId, page, pageSize);
         return Result.success(pageInfo);
     }
 

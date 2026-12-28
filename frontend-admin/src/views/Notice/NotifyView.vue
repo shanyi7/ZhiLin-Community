@@ -86,7 +86,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Edit } from '@element-plus/icons-vue'
-import axios from '@/http/axios'
+import { getDeclarations, createDeclaration, updateDeclaration, deleteDeclaration } from '@/api/admin'
 
 const announcements = ref([])
 const loading = ref(false)
@@ -124,13 +124,11 @@ const rules = {
 const fetchAnnouncements = async () => {
   try {
     loading.value = true
-    const res = await axios.get('/admin/declarations', {
-      params: {
-        pageNum: pagination.currentPage,
-        pageSize: pagination.pageSize,
-        title: searchKeyword.value || undefined,
-        noticeType: searchNoticeType.value || undefined
-      }
+    const res = await getDeclarations({
+      pageNum: pagination.currentPage,
+      pageSize: pagination.pageSize,
+      title: searchKeyword.value || undefined,
+      noticeType: searchNoticeType.value || undefined
     })
     if (res.code === 1 && res.data) {
       announcements.value = res.data.list.map((item) => ({
@@ -191,8 +189,8 @@ const submitForm = async () => {
       noticeType: form.noticeType
     }
     const res = isEdit.value
-      ? await axios.put(`/admin/declarations/${form.id}`, payload)
-      : await axios.post('/admin/declarations', payload)
+      ? await updateDeclaration(form.id, payload)
+      : await createDeclaration(payload)
     if (res.code === 1) {
       ElMessage.success(isEdit.value ? '公告修改成功' : '公告已发布并同步推送全员通知')
       dialogVisible.value = false
@@ -214,7 +212,7 @@ const deleteRow = async (row) => {
       cancelButtonText: '取消',
       type: 'warning'
     })
-    const res = await axios.delete(`/admin/declarations/${row.id}`)
+    const res = await deleteDeclaration(row.id)
     if (res.code === 1) {
       ElMessage.success('公告已删除')
       fetchAnnouncements()
@@ -248,10 +246,11 @@ onMounted(fetchAnnouncements)
 
 <style scoped>
 .page-card {
-  background: #fff;
-  border-radius: 10px;
+  background: var(--zl-bg-surface);
+  border: 1px solid var(--zl-border);
+  border-radius: var(--zl-radius-md);
   padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--zl-shadow-xs);
 }
 
 .action-bar {

@@ -1,65 +1,123 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { getUserProfile } from '@/api/user'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
 export const useUserStore = defineStore('user', () => {
-    // ÏìÓ¦Ê½×´Ì¬
-    const userInfo = ref({
-        avatarUrl: '',
-        chatNumber: '',
-        nickname: ''
-    })
+  const token = ref(localStorage.getItem('token') || '')
+  const userInfo = ref({
+    userId: null,
+    avatarUrl: defaultAvatar,
+    chatNumber: '',
+    nickname: '',
+    briefing: '',
+    role: 'user'
+  })
 
-    // ³õÊ¼»¯·½·¨
-    const initFromLocalStorage = () => {
-        try {
-            const storedData = localStorage.getItem('userInfo')
-            if (storedData) {
-                const parsedData = JSON.parse(storedData)
-                userInfo.value = {
-                    avatarUrl: parsedData.avatarUrl || defaultAvatar,
-                    chatNumber: parsedData.chatNumber || '',
-                    nickname: parsedData.nickname || 'Î´ÃüÃûÓÃ»§'
-                }
-            }
-        } catch (error) {
-            console.error('³õÊ¼»¯ÓÃ»§Êý¾ÝÊ§°Ü:', error)
-            resetUser()
-        }
-    }
+  const isLoggedIn = computed(() => Boolean(token.value && userInfo.value.chatNumber))
 
-    // ¸üÐÂÍ·Ïñ·½·¨
-    const updateAvatar = (newUrl) => {
-        try {
-            if (!newUrl) throw new Error('ÎÞÐ§Í·ÏñµØÖ·')
+  const displayName = computed(
+    () => userInfo.value.nickname || userInfo.value.chatNumber || 'ç¤¾åŒºç”¨æˆ·'
+  )
 
-            // ¸üÐÂ×´Ì¬
-            userInfo.value.avatarUrl = `${newUrl}?t=${Date.now()}` // Ìí¼ÓÊ±¼ä´Á·À»º´æ
-
-            // Í¬²½µ½±¾µØ´æ´¢
-            const storedData = JSON.parse(localStorage.getItem('userInfo') || '{}')
-            storedData.avatarUrl = newUrl
-            localStorage.setItem('userInfo', JSON.stringify(storedData))
-        } catch (error) {
-            console.error('Í·Ïñ¸üÐÂÊ§°Ü:', error)
-            userInfo.value.avatarUrl = defaultAvatar
-        }
-    }
-
-    // ÖØÖÃÓÃ»§×´Ì¬
-    const resetUser = () => {
+  const initFromLocalStorage = () => {
+    try {
+      token.value = localStorage.getItem('token') || ''
+      const storedData = localStorage.getItem('userInfo')
+      if (storedData) {
+        const parsed = JSON.parse(storedData)
         userInfo.value = {
-            avatarUrl: defaultAvatar,
-            chatNumber: '',
-            nickname: 'Î´ÃüÃûÓÃ»§'
+          userId: parsed.userId || null,
+          avatarUrl: parsed.avatarUrl || defaultAvatar,
+          chatNumber: parsed.chatNumber || '',
+          nickname: parsed.nickname || '',
+          briefing: parsed.briefing || '',
+          role: parsed.role || 'user'
         }
-        localStorage.removeItem('userInfo')
+      }
+    } catch {
+      resetUser()
     }
+  }
 
-    return {
-        userInfo,
-        initFromLocalStorage,
-        updateAvatar,
-        resetUser
+  const syncProfile = async (force = false) => {
+    const chatNumber = userInfo.value.chatNumber
+    if (!token.value || !chatNumber) return
+    if (!force && userInfo.value.nickname && userInfo.value.nickname !== 'æœªå‘½åç”¨æˆ·') return
+    try {
+      const res = await getUserProfile(chatNumber)
+      if (res?.code === 1 && res.data) {
+        updateProfile({
+          nickname: res.data.nickname || chatNumber,
+          avatarUrl: res.data.avatarUrl || userInfo.value.avatarUrl || defaultAvatar,
+          briefing: res.data.briefing || ''
+        })
+      }
+    } catch {
+      // ignore hydration errors
     }
+  }
+
+  const setAuth = (newToken, info) => {
+    token.value = newToken || ''
+    localStorage.setItem('token', token.value)
+    const normalized = {
+      ...info,
+      avatarUrl: info?.avatarUrl || defaultAvatar,
+      nickname: info?.nickname || info?.chatNumber || ''
+    }
+    userInfo.value = normalized
+    localStorage.setItem('userInfo', JSON.stringify(normalized))
+  }
+
+  const updateAvatar = (newUrl) => {
+    if (!newUrl) return
+    userInfo.value.avatarUrl = `${newUrl}?t=${Date.now()}`
+    try {
+      const stored = JSON.parse(localStorage.getItem('userInfo') || '{}')
+      stored.avatarUrl = newUrl
+      localStorage.setItem('userInfo', JSON.stringify(stored))
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const updateProfile = (patch) => {
+    userInfo.value = { ...userInfo.value, ...patch }
+    try {
+      const stored = JSON.parse(localStorage.getItem('userInfo') || '{}')
+      localStorage.setItem('userInfo', JSON.stringify({ ...stored, ...patch }))
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const resetUser = () => {
+    token.value = ''
+    userInfo.value = {
+      userId: null,
+      avatarUrl: defaultAvatar,
+      chatNumber: '',
+      nickname: '',
+      briefing: '',
+      role: 'user'
+    }
+    localStorage.removeItem('token')
+    localStorage.removeItem('userInfo')
+  }
+
+  initFromLocalStorage()
+
+  return {
+    token,
+    userInfo,
+    isLoggedIn,
+    displayName,
+    initFromLocalStorage,
+    syncProfile,
+    setAuth,
+    updateAvatar,
+    updateProfile,
+    resetUser
+  }
 })

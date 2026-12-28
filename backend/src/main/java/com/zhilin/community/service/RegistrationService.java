@@ -63,7 +63,13 @@ public class RegistrationService {
     private Information createUserProfile(User user, RegisterForm form) {
         Information info = new Information();
         info.setUserId(user);
-        info.setNickname("User-" + user.getChatNumber());
+        String tail = user.getChatNumber().length() >= 4
+                ? user.getChatNumber().substring(user.getChatNumber().length() - 4)
+                : user.getChatNumber();
+        String nickname = StringUtils.hasText(form.getNickname())
+                ? form.getNickname().trim()
+                : "智邻新友-" + tail;
+        info.setNickname(nickname);
         info.setAvatarUrl("/default_avatar.png");
         info.setPhoneNumber(form.getPhoneNumber());
         info.setEmail(form.getEmail());

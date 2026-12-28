@@ -23,8 +23,14 @@ public class DynamicService {
 
     public PageInfo<PostResponse> getAllPosts(Integer pageNum, Integer pageSize,
                                               String nickname, String content, Instant startTime, Instant endTime) {
+        return getAllPosts(pageNum, pageSize, nickname, content, startTime, endTime, null);
+    }
+
+    public PageInfo<PostResponse> getAllPosts(Integer pageNum, Integer pageSize,
+                                              String nickname, String content, Instant startTime, Instant endTime,
+                                              Integer viewerId) {
         PageHelper.startPage(pageNum, pageSize);
-        List<PostResponse> posts = postService.selectPostsList(nickname, content, startTime, endTime);
+        List<PostResponse> posts = postService.selectPostsList(nickname, content, startTime, endTime, viewerId);
         return new PageInfo<>(posts);
     }
 

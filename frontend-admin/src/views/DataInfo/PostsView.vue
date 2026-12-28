@@ -105,7 +105,7 @@
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import axios from '@/http/axios'
+import { getPosts, deletePost, batchDeletePosts } from '@/api/admin'
 
 const searchForm = reactive({
   nickname: '',
@@ -140,7 +140,7 @@ const fetchPosts = async () => {
       startDate: searchForm.releaseDate?.[0] || undefined,
       endDate: searchForm.releaseDate?.[1] || undefined
     }
-    const res = await axios.get('/posts/all', { params })
+    const res = await getPosts(params)
     if (res.code === 1 && res.data) {
       tableData.value = res.data.list.map((post) => ({
         ...post,
@@ -195,7 +195,7 @@ const deleteRow = async (row) => {
       cancelButtonText: '取消',
       type: 'warning'
     })
-    const res = await axios.delete(`/admin/posts/${row.id}`)
+    const res = await deletePost(row.id)
     if (res.code === 1) {
       ElMessage.success('帖子已删除')
       fetchPosts()
@@ -218,7 +218,7 @@ const batchDelete = async () => {
       type: 'error'
     })
     const ids = selectedRows.value.map((r) => r.id)
-    const res = await axios.post('/admin/posts/batch-delete', { ids })
+    const res = await batchDeletePosts(ids)
     if (res.code === 1) {
       ElMessage.success(`已批量删除 ${res.data?.deletedCount ?? ids.length} 条帖子`)
       selectedRows.value = []
@@ -259,10 +259,11 @@ onMounted(fetchPosts)
 
 <style scoped>
 .page-card {
-  background: #fff;
-  border-radius: 10px;
+  background: var(--zl-bg-surface);
+  border: 1px solid var(--zl-border);
+  border-radius: var(--zl-radius-md);
   padding: 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--zl-shadow-xs);
 }
 
 .search-form {

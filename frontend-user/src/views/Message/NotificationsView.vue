@@ -67,20 +67,20 @@ const NOTICE_CONFIG = {
     system: {
         iconComponent: MagicStick,
         tag: '通知',
-        tagType: 'primary',
-        iconColor: '#409EFF'
+        tagType: 'info',
+        iconColor: '#18181B'
     },
     activity: {
         iconComponent: Sell,
-        tag: '限时',
-        tagType: 'primary',
-        iconColor: '#409EFF'
+        tag: '活动',
+        tagType: 'success',
+        iconColor: '#2F7D73'
     },
     security: {
         iconComponent: Paperclip,
-        tag: '重要',
+        tag: '提醒',
         tagType: 'danger',
-        iconColor: '#1a73e8'
+        iconColor: '#E8523F'
     }
 }
 

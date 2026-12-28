@@ -3,6 +3,7 @@ package com.zhilin.community.mapper;
 import com.zhilin.community.pojo.database.Post;
 import com.zhilin.community.pojo.response.PostResponse;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
@@ -12,7 +13,11 @@ import java.util.List;
 @Mapper
 public interface PostMapper {
 
-    List<PostResponse> selectPostsList(String nickname, String content, Instant startTime, Instant endTime);
+    List<PostResponse> selectPostsList(@Param("nickname") String nickname,
+                                       @Param("content") String content,
+                                       @Param("startTime") Instant startTime,
+                                       @Param("endTime") Instant endTime,
+                                       @Param("viewerId") Integer viewerId);
 
     List<PostResponse> selectFollowedPosts(Integer userId);
 
