@@ -8,7 +8,10 @@ import com.zhilin.community.pojo.follows.FollowingData;
 import com.zhilin.community.pojo.session.NewSession;
 import com.zhilin.community.pojo.user.BindRequest;
 import com.zhilin.community.pojo.user.UpdateForm;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUser;
 import com.zhilin.community.service.*;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
@@ -17,7 +20,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/user")
@@ -57,7 +59,9 @@ public class UserController {
     }
 
     @PutMapping("/update")
-    public Result updateUserInfo(@RequestBody UpdateForm updateForm) {
+    public Result updateUserInfo(@CurrentUser AuthUser currentUser, @Valid @RequestBody UpdateForm updateForm) {
+        // 防水平越权：仅允许修改当前登录用户自身资料
+        updateForm.setChatNumber(currentUser.chatNumber());
         boolean res = userService.updateInfo(updateForm);
         return res ? Result.success("更新用户资料成功") : Result.error("更新用户资料失败");
     }
@@ -101,8 +105,9 @@ public class UserController {
     }
 
     @PostMapping("/bind")
-    public Result changeBind(@RequestBody BindRequest request) {
-        boolean res = userService.updateEmail(request.getAccount(), request.getChatNumber());
+    public Result changeBind(@CurrentUser AuthUser currentUser, @Valid @RequestBody BindRequest request) {
+        // 防水平越权：仅允许为当前登录用户绑定邮箱
+        boolean res = userService.updateEmail(request.getAccount(), currentUser.chatNumber());
         return res ? Result.success("账号绑定成功") : Result.error("账号绑定失败");
     }
 
@@ -119,18 +124,18 @@ public class UserController {
     }
 
     @PostMapping("/follow/{followedId}")
-    public Result setFollowing(@RequestBody Map<String, Integer> requestBody, @PathVariable int followedId) {
-        Integer followerId = requestBody.get("followerId");
-        if (followerId == null || followerId == followedId) {
-            return Result.error("无效的关注操作");
+    public Result setFollowing(@CurrentUser AuthUser currentUser, @PathVariable int followedId) {
+        int followerId = currentUser.userId();
+        if (followerId == followedId) {
+            return Result.error("不能关注自己");
         }
         relationService.setFollowing(followerId, followedId);
         return Result.success("关注成功");
     }
 
     @DeleteMapping("/follow/{followedId}")
-    public Result deleteFollowing(@RequestParam int followerId, @PathVariable int followedId) {
-        relationService.cancelFollowing(followerId, followedId);
+    public Result deleteFollowing(@CurrentUser AuthUser currentUser, @PathVariable int followedId) {
+        relationService.cancelFollowing(currentUser.userId(), followedId);
         return Result.success();
     }
 

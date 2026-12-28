@@ -1,0 +1,97 @@
+package com.zhilin.community.interceptor;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUserArgumentResolver;
+import com.zhilin.community.security.TokenRevocationService;
+import com.zhilin.community.utils.JwtUtils;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class LoginCheckInterceptorTest {
+
+    @Mock
+    private TokenRevocationService tokenRevocationService;
+
+    private LoginCheckInterceptor interceptor;
+
+    @BeforeEach
+    void setUp() {
+        interceptor = new LoginCheckInterceptor(new ObjectMapper(), tokenRevocationService);
+    }
+
+    @Test
+    void preHandle_RejectsMissingTokenWith401() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/posts/followed");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        boolean allowed = interceptor.preHandle(req, res, new Object());
+
+        assertThat(allowed).isFalse();
+        assertThat(res.getStatus()).isEqualTo(401);
+        assertThat(res.getContentAsString()).contains("NOT_LOGIN");
+    }
+
+    @Test
+    void preHandle_RejectsRevokedTokenWith401() throws Exception {
+        String token = JwtUtils.generateJwt(Map.of("id", 2, "chat_number", "100001", "role", "user"));
+        when(tokenRevocationService.isRevoked(eq(token), any())).thenReturn(true);
+
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/posts/followed");
+        req.addHeader("Authorization", "Bearer " + token);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        boolean allowed = interceptor.preHandle(req, res, new Object());
+
+        assertThat(allowed).isFalse();
+        assertThat(res.getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    void preHandle_RejectsNonAdminOnAdminEndpointWith403() throws Exception {
+        String userToken = JwtUtils.generateJwt(Map.of("id", 2, "chat_number", "100001", "role", "user"));
+        when(tokenRevocationService.isRevoked(eq(userToken), any())).thenReturn(false);
+
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/admin/dashboard/stats");
+        req.addHeader("Authorization", "Bearer " + userToken);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        boolean allowed = interceptor.preHandle(req, res, new Object());
+
+        assertThat(allowed).isFalse();
+        assertThat(res.getStatus()).isEqualTo(403);
+        assertThat(res.getContentAsString()).contains("FORBIDDEN");
+    }
+
+    @Test
+    void preHandle_AllowsAdminAndPopulatesAuthUser() throws Exception {
+        String adminToken = JwtUtils.generateJwt(Map.of("id", 17, "chat_number", "20258422", "role", "admin"));
+        when(tokenRevocationService.isRevoked(eq(adminToken), any())).thenReturn(false);
+
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/admin/dashboard/stats");
+        req.addHeader("Authorization", "Bearer " + adminToken);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        boolean allowed = interceptor.preHandle(req, res, new Object());
+
+        assertThat(allowed).isTrue();
+        AuthUser authUser = (AuthUser) req.getAttribute(CurrentUserArgumentResolver.AUTH_USER_ATTR);
+        assertThat(authUser).isNotNull();
+        assertThat(authUser.userId()).isEqualTo(17);
+        assertThat(authUser.chatNumber()).isEqualTo("20258422");
+        assertThat(authUser.isAdmin()).isTrue();
+    }
+}

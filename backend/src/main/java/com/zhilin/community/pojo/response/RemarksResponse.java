@@ -4,10 +4,10 @@ import lombok.Data;
 
 import java.time.Instant;
 
-/*后台管理：评论及回复统一数据响应*/
 @Data
 public class RemarksResponse {
     private Integer id;
+    private Integer originId;
     private String kind;
     private String content;
     private Instant releaseDate;
@@ -19,4 +19,5 @@ public class RemarksResponse {
 
     private Integer postId;
     private Integer parentCommentId;
+    private Integer parentReplyId;
 }

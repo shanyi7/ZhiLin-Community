@@ -23,8 +23,10 @@ public class ChatMessageService {
 
         messageMapper.insertMessage(message);
 
-        sessionService.updateSession(senderSessionId, message.getContent(), message.getTimestamp(), 0);
-        sessionService.updateSession(receiverSessionId, message.getContent(), message.getTimestamp(), 1);
+        sessionService.upsertSession(senderSessionId, message.getSenderId(), message.getReceiverId(),
+                message.getContent(), message.getTimestamp(), 0);
+        sessionService.upsertSession(receiverSessionId, message.getReceiverId(), message.getSenderId(),
+                message.getContent(), message.getTimestamp(), 1);
         return message.getId();
     }
 

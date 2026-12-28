@@ -13,9 +13,9 @@ public interface FollowsMapper {
 
     List<FollowingData> getFansData(int userId);
 
-    void addFollowData(int followerId, int followedId);
+    int addFollowData(int followerId, int followedId);
 
-    void removeFollowData(int followerId, int followedId);
+    int removeFollowData(int followerId, int followedId);
 
     void updateFollowing(@Param("followerId") int followerId, @Param("delta") int delta);
 

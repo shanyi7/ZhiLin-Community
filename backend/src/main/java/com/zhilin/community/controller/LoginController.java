@@ -2,8 +2,15 @@ package com.zhilin.community.controller;
 
 import com.zhilin.community.pojo.Result;
 import com.zhilin.community.pojo.login.LoginForm;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUser;
+import com.zhilin.community.security.TokenRevocationService;
 import com.zhilin.community.service.LoginService;
+import com.zhilin.community.service.PresenceService;
+import com.zhilin.community.utils.JwtUtils;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -20,12 +27,11 @@ public class LoginController {
 
     private final LoginService loginService;
     private final RedisTemplate<String, String> redisTemplate;
+    private final TokenRevocationService tokenRevocationService;
+    private final PresenceService presenceService;
 
     @PostMapping("/login")
-    public Result login(@RequestBody LoginForm form, HttpServletRequest request) {
-        if (form == null || !StringUtils.hasText(form.getAccount()) || !StringUtils.hasText(form.getPassword())) {
-            return Result.error("账号和密码不能为空");
-        }
+    public Result login(@Valid @RequestBody LoginForm form, HttpServletRequest request) {
         if (!StringUtils.hasText(form.getCaptcha())) {
             return Result.error("请输入验证码");
         }
@@ -37,16 +43,29 @@ public class LoginController {
             return Result.error("验证码错误");
         }
 
-        // 验证码一次性有效，核验通过后立即从 Redis 删除
         redisTemplate.delete(captchaKey);
         return loginService.validateLogin(form.getAccount().trim(), form.getPassword());
     }
 
     @PostMapping("/admin")
-    public Result adminLogin(@RequestBody LoginForm form) {
-        if (form == null || !StringUtils.hasText(form.getAccount()) || !StringUtils.hasText(form.getPassword())) {
-            return Result.error("账号和密码不能为空");
-        }
+    public Result adminLogin(@Valid @RequestBody LoginForm form) {
         return loginService.validateAdminLogin(form.getAccount().trim(), form.getPassword());
+    }
+
+    @PostMapping("/logout")
+    public Result logout(@CurrentUser AuthUser currentUser, HttpServletRequest request) {
+        String rawToken = JwtUtils.extractRawToken(
+                request.getHeader("Authorization"),
+                request.getHeader("token")
+        );
+        if (StringUtils.hasText(rawToken)) {
+            try {
+                Claims claims = JwtUtils.parseJWT(rawToken);
+                tokenRevocationService.revokeToken(rawToken, claims);
+            } catch (Exception ignored) {
+            }
+        }
+        presenceService.updatePresence(currentUser.userId().longValue(), false);
+        return Result.success("已安全退出");
     }
 }

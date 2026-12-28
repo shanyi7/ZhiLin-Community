@@ -5,11 +5,11 @@
 ![Vue](https://img.shields.io/badge/Vue-3.2-42b883)
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1)
 ![Redis](https://img.shields.io/badge/Redis-5.0%2B-DC382D)
-![Status](https://img.shields.io/badge/Release-v1.0.0--archive-blue)
+![Status](https://img.shields.io/badge/Release-v1.1.0-1F6E5C)
 
-**智邻在线交流社区（ZhiLin Community）** 是一套基于前后端分离架构的在线社区交流平台（本科毕业设计归档与工程化重构初版），包含 **用户端 Web 平台**、**管理端后台系统** 与 **Spring Boot 后端服务**，支持社区发帖互动、多级评论回复、关注关系、实时 WebSocket 点对点私信与在线状态推送、消息通知聚合等核心场景。
+**智邻在线交流社区（ZhiLin Community）** 是一套基于前后端分离架构的在线社区交流平台，包含 **用户端 Web 平台**、**管理端后台系统** 与 **Spring Boot 后端服务**，支持社区发帖互动、多级评论回复、关注关系、实时 WebSocket 点对点私信与在线状态推送、消息通知聚合与管理端全量治理看板等核心场景。
 
-> 本仓库当前分支（`v1.0.0`）作为**初版历史归档基线**留存：已完成敏感凭据彻底脱敏、前后端 JWT 鉴权加固、核心逻辑缺陷修复与可复现构建；后续将在此基线上持续进行功能补齐与架构演进迭代。
+> 当前版本（`v1.1.0`）已完成后端安全纵深加固（防 IDOR 越权、`@Valid` 校验、JWT 主动吊销、文件头校验）与管理端全量 CRUD + ECharts 真实数据看板闭环。初版归档基线保留在 `v1.0.0` Tag。
 
 ---
 
@@ -41,9 +41,10 @@ ZhiLin-Community/
 │       │   ├── controller/     # REST 接口与 STOMP 消息控制器
 │       │   ├── exception/      # BusinessException 与全局异常处理
 │       │   ├── handler/        # MyBatis JSON 数组类型处理器
-│       │   ├── Interceptor/    # HTTP JWT + 角色拦截器 & STOMP 握手鉴权拦截器
+│       │   ├── interceptor/    # HTTP JWT + 角色拦截器 & STOMP 握手鉴权拦截器
 │       │   ├── mapper/         # MyBatis Mapper 接口
-│       │   ├── pojo/           # 数据模型与请求/响应 DTO
+│       │   ├── pojo/           # 数据模型与请求/响应 DTO、管理端脱敏 VO
+│       │   ├── security/       # @CurrentUser 参数解析器与 Redis JWT 吊销服务
 │       │   ├── service/        # 业务逻辑层
 │       │   ├── task/           # WebSocket 心跳超时清理定时任务
 │       │   ├── utils/          # JWT、Redis、OSS/本地文件存储、验证码工具类
@@ -74,9 +75,9 @@ ZhiLin-Community/
 | **实时私信与通知** | SockJS + STOMP 实时文本/图片私信、消息送达 ACK、历史分页、已读同步、Redis TTL 在线状态推送、评论互动 / 点赞 / 系统公告通知中心 |
 
 ### 2. 管理端（`frontend-admin`）
-- 管理员账号专属登录（JWT 携带 `role=admin` 声明，后端拦截校验权限）。
-- 支持社区账号、用户个人资料、系统公告、社区帖子、评论回复 5 个核心维度的条件检索与分页浏览。
-- *说明*：部分管理端写操作以及活动/商城/意见反馈/数据看板页面属于毕业设计时期的原型界面，当前归档版保留界面与查询能力，写接口与统计图表将在后续迭代中完善。
+- 管理员账号专属登录（JWT 携带 `role=admin` 声明，后端 `/admin/**` 全链路强制鉴权）。
+- **ECharts 实时数据看板**：展示用户/帖子/评论/在线人数等 KPI、近 7 日新增趋势折线图、账号状态环形分布、活跃发帖作者 Top 5 及最新帖子。
+- **全量治理 CRUD 闭环**：账号脱敏查询与冻结/解冻/封禁/级联删除（同步即时吊销对方 JWT）、用户资料编辑与头像上传、系统公告增删改（同步广播/更新/清理用户通知）、帖子详情预览与批量下架、评论/回复按真实主键批量删除与计数修正、私信记录分页审计。
 
 ---
 
@@ -84,8 +85,8 @@ ZhiLin-Community/
 
 | 层级 | 主要技术 |
 | :--- | :--- |
-| **后端** | Java 17、Spring Boot 3.4.2、Spring Security (`BCryptPasswordEncoder`)、MyBatis 3.0.4、PageHelper 1.4.7、Spring WebSocket (STOMP/SockJS)、JJWT 0.11.5、Kaptcha、Thymeleaf + Spring Mail、Aliyun OSS SDK |
-| **前端** | Vue 3.2、Vue CLI 5、Vue Router 4、Pinia（用户端）、Element Plus 2.9、Axios、`sockjs-client` + `@stomp/stompjs`、DOMPurify |
+| **后端** | Java 17、Spring Boot 3.4.2、Spring Security (`BCryptPasswordEncoder`)、Bean Validation (`@Valid`)、MyBatis 3.0.4、PageHelper 1.4.7、Spring WebSocket (STOMP/SockJS)、JJWT 0.11.5、Kaptcha、Thymeleaf + Spring Mail、Aliyun OSS SDK |
+| **前端** | Vue 3.2、Vue CLI 5、Vue Router 4、Pinia（用户端）、Element Plus 2.9、ECharts 5、Axios、`sockjs-client` + `@stomp/stompjs`、DOMPurify |
 | **数据与中间件** | MySQL 8.0+、Redis 5.0+ |
 
 ---
@@ -169,7 +170,7 @@ npm run serve
 
 ## 版本基线与后续迭代规划（Roadmap）
 
-- [x] **v1.0.0（当前归档基线）**：仓库重组、敏感信息脱敏、MySQL DDL 补全、HTTP/WebSocket 全链路 JWT 鉴权、安全密码重置、核心前后端 Bug 修复与单测/构建验证。
-- [ ] **v1.1.0（计划）**：补齐管理端完整写接口（账号冻结/删除、公告增删改、帖子/评论审核删除）与 Dashboard 真实统计图表。
-- [ ] **v1.2.0（计划）**：用户端响应式窄屏导航优化、接入真实站内搜索与帖子删除/举报闭环、清理历史静态占位页面。
-- [ ] **v1.3.0（计划）**：提供 `Dockerfile` 与 `docker-compose.yml` 一键容器化部署与 CI 自动化检查。
+- [x] **v1.0.0（初版归档基线）**：仓库重组、敏感信息脱敏、MySQL DDL 补全、HTTP/WebSocket 全链路 JWT 鉴权、安全密码重置、核心前后端 Bug 修复与单测/构建验证。
+- [x] **v1.1.0（安全纵深 + 管理端闭环）**：全接口防 IDOR 水平越权（`@CurrentUser`）、Bean Validation 校验、Redis JWT 主动吊销、文件头校验、SQL 与计数修复、管理端全量 CRUD 接口与 ECharts 真实数据看板。
+- [ ] **v1.2.0（计划）**：前端架构重构（API 模块化 + Pinia 状态层 + 巨型组件拆分）与现代雅致社区 UI/UX 全面焕新。
+- [ ] **v1.3.0（计划）**：Vite 现代化构建迁移、Flyway + OpenAPI、提供 `Dockerfile` 与 `docker-compose.yml` 一键容器化部署及 GitHub Actions CI。

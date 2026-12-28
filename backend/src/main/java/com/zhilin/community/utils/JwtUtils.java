@@ -12,6 +12,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Map;
+import java.util.UUID;
 
 @Component
 public class JwtUtils {
@@ -37,10 +38,13 @@ public class JwtUtils {
     }
 
     public static String generateJwt(Map<String, Object> claims) {
+        long now = System.currentTimeMillis();
         return Jwts.builder()
+                .setId(UUID.randomUUID().toString())
                 .addClaims(claims)
+                .setIssuedAt(new Date(now))
+                .setExpiration(new Date(now + expireMs))
                 .signWith(signingKey, SignatureAlgorithm.HS256)
-                .setExpiration(new Date(System.currentTimeMillis() + expireMs))
                 .compact();
     }
 

@@ -1,6 +1,6 @@
 package com.zhilin.community.config;
 
-import com.zhilin.community.Interceptor.JwtChannelInterceptor;
+import com.zhilin.community.interceptor.JwtChannelInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

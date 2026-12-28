@@ -1,9 +1,11 @@
 package com.zhilin.community.controller;
 
+import com.zhilin.community.pojo.Result;
 import com.zhilin.community.pojo.database.ChatSession;
 import com.zhilin.community.pojo.page.PageParam;
-import com.zhilin.community.pojo.Result;
 import com.zhilin.community.pojo.session.SessionCreateRequest;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUser;
 import com.zhilin.community.service.ChatSessionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -16,58 +18,63 @@ import java.time.Instant;
 public class SessionController {
     private final ChatSessionService sessionService;
 
-    // 获取用户会话列表
     @GetMapping
     public Result getSessions(
-            @RequestParam Long userId,
+            @CurrentUser AuthUser currentUser,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "20") Integer pageSize) {
-        return Result.success(sessionService.getUserSessions(userId, new PageParam(pageNum, pageSize)));
+        return Result.success(sessionService.getUserSessions(currentUser.userId().longValue(), new PageParam(pageNum, pageSize)));
     }
 
-    // 重置未读数（特殊场景使用）
     @PutMapping("/reset-unread")
-    public Result resetUnread(@RequestParam String sessionId) {
+    public Result resetUnread(@CurrentUser AuthUser currentUser, @RequestParam String sessionId) {
+        if (sessionId == null || !sessionId.startsWith(currentUser.userId() + "_")) {
+            return Result.error("无权操作该会话");
+        }
         sessionService.resetUnreadCount(sessionId);
         return Result.success();
     }
 
     @PostMapping("/create")
-    public Result create(@RequestBody SessionCreateRequest request) {
-        String sessionId = request.getUserId() + "_" + request.getContactId();
+    public Result create(@CurrentUser AuthUser currentUser, @RequestBody SessionCreateRequest request) {
+        if (request == null || request.getContactId() == null) {
+            return Result.error("目标联系人不能为空");
+        }
+        Integer userId = currentUser.userId();
+        Integer contactId = request.getContactId();
+        if (userId.equals(contactId)) {
+            return Result.error("不能与自己创建会话");
+        }
+
+        String sessionId = userId + "_" + contactId;
         ChatSession existSession = sessionService.selectChatSession(sessionId);
         if (existSession != null) {
-            return Result.success("无需创建会话已存在");
+            return Result.success(sessionId);
         }
-        buildSession(request, sessionId, "sender");
-        String receiverSessionId = request.getContactId() + "_" + request.getUserId();
-        buildSession(request, receiverSessionId, "receiver");
+        buildSession(userId, contactId, sessionId);
+
+        String receiverSessionId = contactId + "_" + userId;
+        if (sessionService.selectChatSession(receiverSessionId) == null) {
+            buildSession(contactId, userId, receiverSessionId);
+        }
         return Result.success(sessionId);
     }
 
     @GetMapping("/check")
-    public Result check(@RequestParam String userId, @RequestParam String contactId) {
-        String sessionId = userId + "_" + contactId;
+    public Result check(@CurrentUser AuthUser currentUser, @RequestParam String contactId) {
+        String sessionId = currentUser.userId() + "_" + contactId;
         ChatSession existSession = sessionService.selectChatSession(sessionId);
-        if (existSession == null) {
-            return Result.success();
-        }
-        return Result.success(existSession);
+        return existSession == null ? Result.success() : Result.success(existSession);
     }
 
-    private void buildSession(@RequestBody SessionCreateRequest request, String receiverSessionId, String role) {
-        ChatSession receiverSession = new ChatSession();
-        receiverSession.setId(receiverSessionId);
-        if (role.equals("sender")) {
-            receiverSession.setUserId(request.getUserId());
-            receiverSession.setContactId(request.getContactId());
-        } else {
-            receiverSession.setUserId(request.getContactId());
-            receiverSession.setContactId(request.getUserId());
-        }
-        receiverSession.setLastMessage("");
-        receiverSession.setUnreadCount(0);
-        receiverSession.setLastActiveTime(Instant.now());
-        sessionService.insertChatSession(receiverSession);
+    private void buildSession(Integer ownerId, Integer contactId, String sessionId) {
+        ChatSession session = new ChatSession();
+        session.setId(sessionId);
+        session.setUserId(ownerId);
+        session.setContactId(contactId);
+        session.setLastMessage("");
+        session.setUnreadCount(0);
+        session.setLastActiveTime(Instant.now());
+        sessionService.insertChatSession(session);
     }
 }

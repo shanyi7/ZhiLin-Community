@@ -19,6 +19,12 @@ public class ChatSessionService {
     private final ChatSessionMapper sessionMapper;
 
     @Transactional
+    public void upsertSession(String sessionId, Integer userId, Integer contactId,
+                              String content, Instant timestamp, int delta) {
+        sessionMapper.upsertSession(sessionId, userId, contactId, content, timestamp, delta);
+    }
+
+    @Transactional
     public void updateSession(String sessionId, String content, Instant timestamp, int delta) {
         sessionMapper.updateSession(sessionId, content, timestamp, delta);
     }

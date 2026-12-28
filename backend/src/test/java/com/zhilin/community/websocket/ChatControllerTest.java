@@ -7,14 +7,17 @@ import com.zhilin.community.pojo.message.MessageRequest;
 import com.zhilin.community.service.ChatMessageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
+import java.security.Principal;
 import java.time.Instant;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -36,20 +39,26 @@ class ChatControllerTest {
     private ChatController chatController;
 
     @Test
-    void handleMessage_SendsAckAndMessage() {
+    void handleMessage_UsesAuthenticatedPrincipalOverForgedSenderId() {
         MessageRequest request = new MessageRequest();
-        request.setSenderId(123);
+        request.setSenderId(999); // 客户端伪造的发送者ID
         request.setReceiverId(456);
         request.setTempId("temp-789");
         request.setContent("Hello");
         request.setMessageType(MessageRequest.MessageType.TEXT);
         request.setTimestamp(Instant.now().toString());
 
+        Principal principal = () -> "123"; // JWT 验签后的真实用户ID
         when(chatService.saveMessage(any(ChatMessage.class))).thenReturn(1L);
 
-        chatController.handleMessage(request);
+        chatController.handleMessage(request, principal);
 
-        verify(chatService).saveMessage(any(ChatMessage.class));
+        ArgumentCaptor<ChatMessage> msgCaptor = ArgumentCaptor.forClass(ChatMessage.class);
+        verify(chatService).saveMessage(msgCaptor.capture());
+        assertThat(msgCaptor.getValue().getSenderId()).isEqualTo(123);
+        assertThat(msgCaptor.getValue().getReceiverId()).isEqualTo(456);
+        assertThat(msgCaptor.getValue().getTimestamp()).isNotNull();
+
         verify(messagingTemplate).convertAndSendToUser(
                 eq("123"),
                 eq("/queue/ack"),

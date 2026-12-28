@@ -8,6 +8,19 @@ import java.util.List;
 
 @Mapper
 public interface ChatSessionMapper {
+    @Insert("INSERT INTO chat_session(id, user_id, contact_id, last_message, unread_count, last_active_time) " +
+            "VALUES (#{sessionId}, #{userId}, #{contactId}, #{content}, GREATEST(0, #{delta}), #{timestamp}) " +
+            "ON DUPLICATE KEY UPDATE " +
+            "last_message = #{content}, " +
+            "last_active_time = #{timestamp}, " +
+            "unread_count = GREATEST(0, unread_count + #{delta})")
+    void upsertSession(@Param("sessionId") String sessionId,
+                       @Param("userId") Integer userId,
+                       @Param("contactId") Integer contactId,
+                       @Param("content") String content,
+                       @Param("timestamp") Instant timestamp,
+                       @Param("delta") int delta);
+
     @Update("UPDATE chat_session SET " +
             "last_message = #{content}, " +
             "last_active_time = #{timestamp}, " +

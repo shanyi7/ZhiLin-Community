@@ -27,14 +27,9 @@ public interface FollowService {
      *
      * @param followerId,followedId 关注者及被关注者的ID
      */
-    void addFollowData(int followerId, int followedId);
+    int addFollowData(int followerId, int followedId);
 
-    /**
-     * 删除关注关系数据
-     *
-     * @param followerId,followedId 关注者及被关注者的ID
-     */
-    void removeFollowData(int followerId, int followedId);
+    int removeFollowData(int followerId, int followedId);
 
     /**
      * 更新用户的关注数

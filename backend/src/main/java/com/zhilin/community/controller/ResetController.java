@@ -1,7 +1,9 @@
 package com.zhilin.community.controller;
 
 import com.zhilin.community.pojo.Result;
+import com.zhilin.community.pojo.database.User;
 import com.zhilin.community.pojo.reset.ResetRequest;
+import com.zhilin.community.security.TokenRevocationService;
 import com.zhilin.community.service.UserService;
 import com.zhilin.community.utils.RedisUtils;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ public class ResetController {
     private final UserService userService;
     private final RedisUtils redisUtils;
     private final PasswordEncoder passwordEncoder;
+    private final TokenRevocationService tokenRevocationService;
 
     @PostMapping("/reset-password")
     public Result resetPassword(@RequestBody ResetRequest resetRequest) {
@@ -28,9 +31,10 @@ public class ResetController {
             return Result.error("重置凭证无效，请先完成邮箱验证码核验");
         }
 
+        String chatNumber = resetRequest.getChatNumber().trim();
         String tokenKey = AuthController.RESET_TOKEN_PREFIX + resetRequest.getResetToken().trim();
         Object authorizedChatNumber = redisUtils.get(tokenKey);
-        if (authorizedChatNumber == null || !resetRequest.getChatNumber().trim().equals(authorizedChatNumber.toString())) {
+        if (authorizedChatNumber == null || !chatNumber.equals(authorizedChatNumber.toString())) {
             return Result.error("重置凭证已过期或与账号不匹配，请重新验证");
         }
 
@@ -40,12 +44,16 @@ public class ResetController {
         }
 
         ResetRequest encodedRequest = new ResetRequest();
-        encodedRequest.setChatNumber(resetRequest.getChatNumber().trim());
+        encodedRequest.setChatNumber(chatNumber);
         encodedRequest.setPasswordHash(passwordEncoder.encode(rawPassword));
 
         boolean res = userService.updatePassword(encodedRequest);
         if (res) {
             redisUtils.delete(tokenKey);
+            User user = userService.getUserByChatNumber(chatNumber);
+            if (user != null) {
+                tokenRevocationService.revokeAllUserTokens(user.getUserId());
+            }
             return Result.success("重置密码成功");
         }
         return Result.error("重置密码失败，请稍后重试");

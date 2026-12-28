@@ -1,20 +1,22 @@
 package com.zhilin.community.controller;
 
 import com.github.pagehelper.PageInfo;
+import com.zhilin.community.pojo.Result;
 import com.zhilin.community.pojo.create.NewReplies;
 import com.zhilin.community.pojo.response.RemarksResponse;
 import com.zhilin.community.pojo.response.RepliesResponse;
-import com.zhilin.community.pojo.Result;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUser;
 import com.zhilin.community.service.CommentsService;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/comments")
+@RequiredArgsConstructor
 public class CommentsController {
-    @Autowired
-    private CommentsService commentsService;
-
+    private final CommentsService commentsService;
 
     @GetMapping("/all")
     public Result getAllRemarks(
@@ -29,18 +31,19 @@ public class CommentsController {
         return Result.success(pageInfo);
     }
 
-
     @GetMapping("/replies")
-    public Result getReplies(@RequestParam Integer userId,
+    public Result getReplies(@CurrentUser AuthUser currentUser,
                              @RequestParam Integer commentId,
                              @RequestParam(defaultValue = "1") Integer page,
                              @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<RepliesResponse> pageInfo = commentsService.getRepliesList(userId, commentId, page, pageSize);
+        PageInfo<RepliesResponse> pageInfo = commentsService.getRepliesList(currentUser.userId(), commentId, page, pageSize);
         return Result.success(pageInfo);
     }
 
     @PostMapping("/send-replies")
-    public Result addRelies(@RequestBody NewReplies reply) {
+    public Result addReplies(@CurrentUser AuthUser currentUser, @Valid @RequestBody NewReplies reply) {
+        // 防水平越权：回复者强制取自 JWT 身份
+        reply.setUserId(currentUser.userId());
         commentsService.insertReplies(reply);
         return Result.success();
     }

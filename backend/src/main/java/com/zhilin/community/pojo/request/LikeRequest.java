@@ -1,12 +1,22 @@
 package com.zhilin.community.pojo.request;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
-/*点赞操作请求*/
 @Data
 public class LikeRequest {
     private Integer userId;
-    private String targetType;  //点赞对象类型：帖子（post）、评论（comment）、回复（reply）
-    private Integer targetId;   //目标Id
-    private String action;      //操作类型：点赞/取消点赞
+
+    @NotBlank(message = "目标类型不能为空")
+    @Pattern(regexp = "^(post|comment|reply)$", message = "不支持的点赞目标类型")
+    private String targetType;
+
+    @NotNull(message = "目标ID不能为空")
+    private Integer targetId;
+
+    @NotBlank(message = "操作类型不能为空")
+    @Pattern(regexp = "^(like|unlike)$", message = "不支持的操作类型")
+    private String action;
 }

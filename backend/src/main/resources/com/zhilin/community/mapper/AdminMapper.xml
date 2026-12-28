@@ -1,0 +1,361 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhilin.community.mapper.AdminMapper">
+
+    <!-- 账号管理（脱敏 VO，不含 password_hash） -->
+    <select id="selectAccountVOList" resultType="com.zhilin.community.pojo.admin.UserAccountVO">
+        SELECT u.user_id,
+               u.chat_number,
+               i.nickname,
+               i.email,
+               i.phone_number,
+               u.register_date,
+               u.last_login,
+               u.status,
+               u.role
+        FROM users u
+        LEFT JOIN information i ON u.user_id = i.user_id
+        <where>
+            <if test="chatNumber != null and chatNumber != ''">
+                AND (u.chat_number LIKE CONCAT('%', #{chatNumber}, '%')
+                     OR i.nickname LIKE CONCAT('%', #{chatNumber}, '%'))
+            </if>
+            <if test="status != null and status != ''">
+                AND u.status = #{status}
+            </if>
+            <if test="role != null and role != ''">
+                AND u.role = #{role}
+            </if>
+            <if test="startTime != null and endTime != null">
+                AND u.register_date BETWEEN #{startTime} AND #{endTime}
+            </if>
+        </where>
+        ORDER BY u.user_id ASC
+    </select>
+
+    <update id="updateUserStatus">
+        UPDATE users SET status = #{status} WHERE user_id = #{userId}
+    </update>
+
+    <delete id="deleteUserNotifications">
+        DELETE FROM notifications WHERE user_id = #{userId} OR trigger_user_id = #{userId}
+    </delete>
+
+    <delete id="deleteUserLikes">
+        DELETE FROM likes WHERE user_id = #{userId}
+    </delete>
+
+    <delete id="deleteUserChatMessages">
+        DELETE FROM chat_message WHERE sender_id = #{userId} OR receiver_id = #{userId}
+    </delete>
+
+    <delete id="deleteUserChatSessions">
+        DELETE FROM chat_session WHERE user_id = #{userId} OR contact_id = #{userId}
+    </delete>
+
+    <delete id="deleteUserDeclarations">
+        DELETE FROM declarations WHERE author_id = #{userId}
+    </delete>
+
+    <delete id="deleteUserInformation">
+        DELETE FROM information WHERE user_id = #{userId}
+    </delete>
+
+    <delete id="deleteUserById">
+        DELETE FROM users WHERE user_id = #{userId}
+    </delete>
+
+    <!-- 用户资料查询与编辑 -->
+    <select id="selectAdminUserInfoList" resultType="com.zhilin.community.pojo.admin.AdminUserInfoVO">
+        SELECT i.info_id,
+               i.user_id,
+               u.chat_number,
+               u.role,
+               i.nickname,
+               i.avatar_url,
+               i.gender,
+               i.briefing,
+               i.birthday,
+               i.phone_number,
+               i.email,
+               i.district,
+               i.community,
+               i.address
+        FROM information i
+        INNER JOIN users u ON i.user_id = u.user_id
+        <where>
+            <if test="nickname != null and nickname != ''">
+                AND (i.nickname LIKE CONCAT('%', #{nickname}, '%')
+                     OR u.chat_number LIKE CONCAT('%', #{nickname}, '%'))
+            </if>
+            <if test="gender != null and gender != ''">
+                AND i.gender = #{gender}
+            </if>
+            <if test="community != null and community != ''">
+                AND i.community LIKE CONCAT('%', #{community}, '%')
+            </if>
+        </where>
+        ORDER BY i.info_id ASC
+    </select>
+
+    <update id="updateUserInfoByUserId">
+        UPDATE information
+        SET nickname = #{req.nickname},
+            avatar_url = COALESCE(#{req.avatarUrl}, avatar_url),
+            gender = COALESCE(#{req.gender}, gender),
+            phone_number = #{req.phoneNumber},
+            email = #{req.email},
+            birthday = #{req.birthday},
+            briefing = #{req.briefing},
+            district = COALESCE(#{req.district}, district),
+            community = COALESCE(#{req.community}, community),
+            address = #{req.address}
+        WHERE user_id = #{userId}
+    </update>
+
+    <!-- 公告管理 -->
+    <select id="selectDeclarations" resultType="com.zhilin.community.pojo.database.Declaration">
+        SELECT d.declare_id, d.title, d.content, d.notice_type, d.create_time, i.nickname
+        FROM declarations d
+        LEFT JOIN information i ON i.user_id = d.author_id
+        <where>
+            <if test="title != null and title != ''">
+                AND d.title LIKE CONCAT('%', #{title}, '%')
+            </if>
+            <if test="noticeType != null and noticeType != ''">
+                AND d.notice_type = #{noticeType}
+            </if>
+        </where>
+        ORDER BY d.create_time DESC, d.declare_id DESC
+    </select>
+
+    <insert id="insertDeclaration">
+        INSERT INTO declarations(title, content, notice_type, create_time, author_id)
+        VALUES(#{title}, #{content}, #{noticeType}, #{createTime}, #{authorId})
+    </insert>
+
+    <select id="selectLastInsertId" resultType="java.lang.Integer">
+        SELECT LAST_INSERT_ID()
+    </select>
+
+    <update id="updateDeclaration">
+        UPDATE declarations
+        SET title = #{title},
+            content = #{content},
+            notice_type = #{noticeType}
+        WHERE declare_id = #{declareId}
+    </update>
+
+    <delete id="deleteDeclarationById">
+        DELETE FROM declarations WHERE declare_id = #{declareId}
+    </delete>
+
+    <insert id="broadcastDeclarationNotifications">
+        INSERT INTO notifications(user_id, trigger_user_id, target_type, target_id, action_type, content, is_read, create_time)
+        SELECT u.user_id, #{authorId}, #{noticeType}, #{declareId}, 'system', #{content}, 0, #{createTime}
+        FROM users u
+        WHERE u.status != 'banned'
+    </insert>
+
+    <update id="updateDeclarationNotifications">
+        UPDATE notifications
+        SET target_type = #{noticeType},
+            content = #{content}
+        WHERE action_type = 'system' AND target_id = #{declareId}
+    </update>
+
+    <delete id="deleteDeclarationNotifications">
+        DELETE FROM notifications WHERE action_type = 'system' AND target_id = #{declareId}
+    </delete>
+
+    <!-- 帖子删除 -->
+    <delete id="deletePostLikes">
+        DELETE FROM likes WHERE target_type = 'post' AND target_id = #{postId}
+    </delete>
+
+    <delete id="deletePostNotifications">
+        DELETE FROM notifications WHERE target_type = 'post' AND target_id = #{postId}
+    </delete>
+
+    <delete id="deletePostById">
+        DELETE FROM posts WHERE post_id = #{postId}
+    </delete>
+
+    <!-- 评论与回复删除 -->
+    <select id="selectCommentMeta" resultType="map">
+        SELECT comment_id AS commentId, post_id AS postId, replies AS repliesCount
+        FROM comments
+        WHERE comment_id = #{commentId}
+    </select>
+
+    <delete id="deleteCommentLikes">
+        DELETE FROM likes WHERE target_type = 'comment' AND target_id = #{commentId}
+    </delete>
+
+    <delete id="deleteCommentNotifications">
+        DELETE FROM notifications WHERE target_type = 'comment' AND target_id = #{commentId}
+    </delete>
+
+    <delete id="deleteCommentById">
+        DELETE FROM comments WHERE comment_id = #{commentId}
+    </delete>
+
+    <select id="selectReplyMeta" resultType="map">
+        SELECT reply_id AS replyId, post_id AS postId, parent_comment_id AS parentCommentId
+        FROM replies
+        WHERE reply_id = #{replyId}
+    </select>
+
+    <delete id="deleteReplyLikes">
+        DELETE FROM likes WHERE target_type = 'reply' AND target_id = #{replyId}
+    </delete>
+
+    <delete id="deleteReplyNotifications">
+        DELETE FROM notifications WHERE target_type = 'reply' AND target_id = #{replyId}
+    </delete>
+
+    <delete id="deleteReplyById">
+        DELETE FROM replies WHERE reply_id = #{replyId}
+    </delete>
+
+    <update id="decrementPostComments">
+        UPDATE posts SET comments = GREATEST(0, comments - #{delta}) WHERE post_id = #{postId}
+    </update>
+
+    <update id="decrementCommentReplies">
+        UPDATE comments SET replies = GREATEST(0, replies - #{delta}) WHERE comment_id = #{commentId}
+    </update>
+
+    <!-- 私信记录查询 -->
+    <select id="selectAdminMessages" resultType="com.zhilin.community.pojo.admin.AdminMessageVO">
+        SELECT m.id,
+               m.session_id,
+               m.sender_id,
+               su.chat_number AS sender_chat_number,
+               si.nickname AS sender_nickname,
+               m.receiver_id,
+               ru.chat_number AS receiver_chat_number,
+               ri.nickname AS receiver_nickname,
+               m.content,
+               m.message_type,
+               m.status,
+               m.timestamp
+        FROM chat_message m
+        LEFT JOIN users su ON m.sender_id = su.user_id
+        LEFT JOIN information si ON m.sender_id = si.user_id
+        LEFT JOIN users ru ON m.receiver_id = ru.user_id
+        LEFT JOIN information ri ON m.receiver_id = ri.user_id
+        <where>
+            <if test="senderNickname != null and senderNickname != ''">
+                AND (si.nickname LIKE CONCAT('%', #{senderNickname}, '%')
+                     OR su.chat_number LIKE CONCAT('%', #{senderNickname}, '%'))
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND m.content LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="messageType != null and messageType != ''">
+                AND m.message_type = #{messageType}
+            </if>
+            <if test="startTime != null and endTime != null">
+                AND m.timestamp BETWEEN #{startTime} AND #{endTime}
+            </if>
+        </where>
+        ORDER BY m.timestamp DESC
+    </select>
+
+    <!-- Dashboard 统计 -->
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(*) FROM users
+    </select>
+
+    <select id="countTodayNewUsers" resultType="long">
+        SELECT COUNT(*) FROM users WHERE DATE(register_date) = CURDATE()
+    </select>
+
+    <select id="countPosts" resultType="long">
+        SELECT COUNT(*) FROM posts
+    </select>
+
+    <select id="countTodayNewPosts" resultType="long">
+        SELECT COUNT(*) FROM posts WHERE DATE(release_date) = CURDATE()
+    </select>
+
+    <select id="countCommentsAndReplies" resultType="long">
+        SELECT (SELECT COUNT(*) FROM comments) + (SELECT COUNT(*) FROM replies)
+    </select>
+
+    <select id="countMessages" resultType="long">
+        SELECT COUNT(*) FROM chat_message
+    </select>
+
+    <select id="countDeclarations" resultType="long">
+        SELECT COUNT(*) FROM declarations
+    </select>
+
+    <select id="selectDailyUserCounts" resultType="map">
+        SELECT DATE_FORMAT(register_date, '%Y-%m-%d') AS day, COUNT(*) AS cnt
+        FROM users
+        WHERE register_date >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+        GROUP BY DATE_FORMAT(register_date, '%Y-%m-%d')
+    </select>
+
+    <select id="selectDailyPostCounts" resultType="map">
+        SELECT DATE_FORMAT(release_date, '%Y-%m-%d') AS day, COUNT(*) AS cnt
+        FROM posts
+        WHERE release_date >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+        GROUP BY DATE_FORMAT(release_date, '%Y-%m-%d')
+    </select>
+
+    <select id="selectDailyCommentCounts" resultType="map">
+        SELECT day, SUM(cnt) AS cnt
+        FROM (
+            SELECT DATE_FORMAT(release_date, '%Y-%m-%d') AS day, COUNT(*) AS cnt
+            FROM comments
+            WHERE release_date >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+            GROUP BY DATE_FORMAT(release_date, '%Y-%m-%d')
+            UNION ALL
+            SELECT DATE_FORMAT(release_date, '%Y-%m-%d') AS day, COUNT(*) AS cnt
+            FROM replies
+            WHERE release_date >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+            GROUP BY DATE_FORMAT(release_date, '%Y-%m-%d')
+        ) t
+        GROUP BY day
+    </select>
+
+    <select id="selectUserStatusDistribution" resultType="map">
+        SELECT COALESCE(status, 'unknown') AS name, COUNT(*) AS value
+        FROM users
+        GROUP BY status
+    </select>
+
+    <select id="selectTopAuthors" resultType="map">
+        SELECT u.user_id AS userId,
+               u.chat_number AS chatNumber,
+               COALESCE(i.nickname, u.chat_number) AS nickname,
+               COUNT(p.post_id) AS postCount,
+               COALESCE(SUM(p.likes), 0) AS totalLikes
+        FROM users u
+        INNER JOIN posts p ON p.user_id = u.user_id
+        LEFT JOIN information i ON i.user_id = u.user_id
+        GROUP BY u.user_id, u.chat_number, i.nickname
+        ORDER BY postCount DESC, totalLikes DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectRecentPosts" resultType="map">
+        SELECT p.post_id AS postId,
+               COALESCE(i.nickname, u.chat_number) AS nickname,
+               p.content,
+               p.likes,
+               p.comments,
+               p.release_date AS releaseDate
+        FROM posts p
+        INNER JOIN users u ON p.user_id = u.user_id
+        LEFT JOIN information i ON p.user_id = i.user_id
+        ORDER BY p.release_date DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

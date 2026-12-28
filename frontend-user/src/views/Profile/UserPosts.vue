@@ -151,11 +151,13 @@ const deletePost = async (id) => {
             type: 'warning',
         })
 
-        await axios.delete(`/api/posts/${id}`)
-
-        // 成功后更新本地数据
-        posts.value = posts.value.filter(post => post.id !== id)
-        ElMessage.success('删除成功')
+        const res = await axios.delete(`/posts/${id}`)
+        if (res.code === 1) {
+            posts.value = posts.value.filter(post => post.id !== id)
+            ElMessage.success('删除成功')
+        } else {
+            ElMessage.error(res.msg || '删除失败')
+        }
 
     } catch (err) {
         if (!err.isAxiosError || err.response?.status !== 401) {

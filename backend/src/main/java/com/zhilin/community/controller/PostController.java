@@ -1,15 +1,20 @@
 package com.zhilin.community.controller;
 
 import com.github.pagehelper.PageInfo;
-import com.zhilin.community.pojo.response.CommentsResponse;
-import com.zhilin.community.pojo.create.NewComments;
-import com.zhilin.community.pojo.response.PostResponse;
 import com.zhilin.community.pojo.Result;
+import com.zhilin.community.pojo.create.NewComments;
+import com.zhilin.community.pojo.response.CommentsResponse;
+import com.zhilin.community.pojo.response.PostResponse;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUser;
+import com.zhilin.community.service.AdminService;
 import com.zhilin.community.service.CommentsService;
 import com.zhilin.community.service.DynamicService;
 import com.zhilin.community.service.PostService;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -19,23 +24,18 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 
-
 @RestController
 @RequestMapping("/posts")
+@RequiredArgsConstructor
 public class PostController {
 
-    @Autowired
-    private PostService postService;
-
-    @Autowired
-    private DynamicService dynamicService;
-
-    @Autowired
-    private CommentsService commentsService;
-
+    private final PostService postService;
+    private final DynamicService dynamicService;
+    private final CommentsService commentsService;
+    private final AdminService adminService;
 
     @GetMapping("/all")
-    public Result getHotPosts(
+    public Result getAllPosts(
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam(required = false) String nickname,
@@ -43,94 +43,99 @@ public class PostController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
-        Instant startInstant;
-        startInstant = null;
-        Instant endInstant = null;
-
-        if (startDate != null) {
-            startInstant = startDate.atStartOfDay(ZoneOffset.UTC).toInstant();
-        }
-
-        if (endDate != null) {
-            endInstant = endDate.atTime(23, 59, 59, 999_999_999)
-                    .atZone(ZoneOffset.UTC)
-                    .toInstant();
-        }
+        Instant startInstant = startDate != null ? startDate.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
+        Instant endInstant = endDate != null
+                ? endDate.atTime(23, 59, 59, 999_999_999).atZone(ZoneOffset.UTC).toInstant()
+                : null;
         PageInfo<PostResponse> pageInfo = dynamicService.getAllPosts(pageNum, pageSize, nickname, content, startInstant, endInstant);
         return Result.success(pageInfo);
     }
 
-
-    //获取关注用户发表的帖子列表
     @GetMapping("/followed")
     public Result getFollowedPosts(
-            @RequestParam Integer userId,
+            @CurrentUser AuthUser currentUser,
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-
-        PageInfo<PostResponse> pageInfo = dynamicService.getFollowedPosts(userId, page, pageSize);
+        PageInfo<PostResponse> pageInfo = dynamicService.getFollowedPosts(currentUser.userId(), page, pageSize);
         return Result.success(pageInfo);
     }
 
-    //获取社区热门的帖子列表
     @GetMapping("/hot")
     public Result getHotPosts(
             @RequestParam(required = false) Integer userId,
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-
         PageInfo<PostResponse> pageInfo = dynamicService.getHotPosts(userId, page, pageSize);
         return Result.success(pageInfo);
     }
 
-    //获取个人所发布的帖子列表
     @GetMapping("/self")
     public Result getSelfPosts(
-            @RequestParam Integer userId,
+            @RequestParam(required = false) Integer userId,
+            @CurrentUser AuthUser currentUser,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<PostResponse> pageInfo = dynamicService.getSelfPosts(userId, pageNum, pageSize);
+        Integer targetUserId = userId != null ? userId : currentUser.userId();
+        PageInfo<PostResponse> pageInfo = dynamicService.getSelfPosts(targetUserId, pageNum, pageSize);
         return Result.success(pageInfo);
     }
 
-    //获取个人的收藏夹帖子列表
     @GetMapping("/collections")
     public Result getCollectionsPosts(
-            @RequestParam Integer userId,
+            @CurrentUser AuthUser currentUser,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<PostResponse> pageInfo = dynamicService.getCollectionsPosts(userId, pageNum, pageSize);
+        PageInfo<PostResponse> pageInfo = dynamicService.getCollectionsPosts(currentUser.userId(), pageNum, pageSize);
         return Result.success(pageInfo);
     }
 
-    //获取单条帖子的详细信息，用户帖子详情页
     @GetMapping("/{postId}")
     public Result getPost(@PathVariable Integer postId) {
         PostResponse response = postService.selectPostById(postId);
-        return Result.success(response);
+        return response != null ? Result.success(response) : Result.error("帖子不存在");
     }
 
-    @PostMapping(value = "/create/{userId}", consumes = "multipart/form-data")
-    public Result createPost(@RequestParam("content") String content,
+    @PostMapping(value = {"/create", "/create/{userId}"}, consumes = "multipart/form-data")
+    public Result createPost(@CurrentUser AuthUser currentUser,
+                             @RequestParam("content") String content,
                              @RequestParam(value = "images", required = false) List<MultipartFile> images,
-                             @PathVariable Integer userId) throws IOException {
-        PostResponse response = dynamicService.createPost(content, images, userId);
+                             @PathVariable(value = "userId", required = false) Integer ignoredUserId) throws IOException {
+        if (!StringUtils.hasText(content) && (images == null || images.isEmpty())) {
+            return Result.error("帖子内容与图片不能同时为空");
+        }
+        if (content != null && content.length() > 5000) {
+            return Result.error("帖子内容不能超过5000个字符");
+        }
+        // 防水平越权：发帖者强制取自 JWT 身份
+        PostResponse response = dynamicService.createPost(content != null ? content : "", images, currentUser.userId());
         return Result.success(response);
     }
 
-    //获取对应的帖子的评论列表
     @GetMapping("/comments")
-    public Result getComments(@RequestParam Integer userId,
+    public Result getComments(@CurrentUser AuthUser currentUser,
                               @RequestParam Integer postId,
                               @RequestParam(defaultValue = "1") Integer page,
                               @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<CommentsResponse> pageInfo = commentsService.getCommentsList(userId, postId, page, pageSize);
+        PageInfo<CommentsResponse> pageInfo = commentsService.getCommentsList(currentUser.userId(), postId, page, pageSize);
         return Result.success(pageInfo);
     }
 
     @PostMapping("/send-comments")
-    public Result addComment(@RequestBody NewComments newComments) {
-        commentsService.insertComment(newComments.getUserId(), newComments.getPostId(), newComments.getContent());
+    public Result addComment(@CurrentUser AuthUser currentUser, @Valid @RequestBody NewComments newComments) {
+        commentsService.insertComment(currentUser.userId(), newComments.getPostId(), newComments.getContent());
         return Result.success();
+    }
+
+    @DeleteMapping("/{postId}")
+    public Result deleteOwnPost(@CurrentUser AuthUser currentUser, @PathVariable Integer postId) {
+        PostResponse post = postService.selectPostById(postId);
+        if (post == null) {
+            return Result.error("帖子不存在");
+        }
+        if (!currentUser.isAdmin() && !currentUser.userId().equals(post.getUserId())) {
+            return Result.error("无权删除他人的帖子");
+        }
+        adminService.deletePost(postId);
+        return Result.success("帖子已删除");
     }
 }

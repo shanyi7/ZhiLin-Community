@@ -1,9 +1,11 @@
 package com.zhilin.community.config;
 
-import com.zhilin.community.Interceptor.LoginCheckInterceptor;
+import com.zhilin.community.interceptor.LoginCheckInterceptor;
+import com.zhilin.community.security.CurrentUserArgumentResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -12,18 +14,25 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.List;
 
 @Configuration
 @RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
     private final LoginCheckInterceptor loginCheckInterceptor;
+    private final CurrentUserArgumentResolver currentUserArgumentResolver;
 
     @Value("${app.cors.allowed-origin-patterns:http://localhost:2107,http://localhost:4869}")
     private String allowedOriginPatterns;
 
     @Value("${app.upload.local-dir:uploads}")
     private String localUploadDir;
+
+    @Override
+    public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+        resolvers.add(currentUserArgumentResolver);
+    }
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {

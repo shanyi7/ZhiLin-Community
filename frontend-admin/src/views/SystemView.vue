@@ -196,6 +196,7 @@
 import { ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { ElMessageBox, ElMessage } from 'element-plus';
+import axios from '@/http/axios';
 
 
 const router = useRouter();
@@ -216,7 +217,7 @@ const handleCommand = (command) => {
     if (command === 'logout') {
         logout();
     } else if (command === 'settings') {
-        router.push({ path: '/account/settings' });
+        ElMessage.info('管理员账号安全设置将在后续版本开放');
     }
 };
 
@@ -225,18 +226,21 @@ const logout = () => {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
         type: 'warning'
-    }).then(() => {
+    }).then(async () => {
+        try {
+            await axios.post('/logout');
+        } catch {
+            // 忽略网络错误，确保本地状态清除
+        }
         localStorage.removeItem('token');
         localStorage.removeItem('userInfo');
         localStorage.setItem('isLoggedIn', 'false');
         router.push({ path: '/system/login' });
-        // 显示成功登出的消息
         ElMessage({
             message: '已安全退出',
             type: 'success'
         });
     }).catch(() => {
-        // 取消退出
     });
 };
 
@@ -327,6 +331,7 @@ watch(
 .content {
     flex-grow: 1;
     overflow: auto;
+    background-color: #f3f5f9;
 }
 
 .breadcrumb {

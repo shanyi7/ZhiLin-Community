@@ -1,7 +1,9 @@
-package com.zhilin.community.Interceptor;
+package com.zhilin.community.interceptor;
 
+import com.zhilin.community.security.TokenRevocationService;
 import com.zhilin.community.utils.JwtUtils;
 import io.jsonwebtoken.Claims;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -17,7 +19,10 @@ import java.security.Principal;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class JwtChannelInterceptor implements ChannelInterceptor {
+
+    private final TokenRevocationService tokenRevocationService;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -33,10 +38,15 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
             }
             try {
                 Claims claims = JwtUtils.parseJWT(token);
+                if (tokenRevocationService.isRevoked(token, claims)) {
+                    throw new MessageDeliveryException("WebSocket未认证：Token已失效");
+                }
                 String userId = String.valueOf(claims.get("id"));
                 Principal userPrincipal = () -> userId;
                 accessor.setUser(userPrincipal);
                 log.debug("WebSocket CONNECT authenticated for userId={}", userId);
+            } catch (MessageDeliveryException ex) {
+                throw ex;
             } catch (Exception e) {
                 log.warn("WebSocket CONNECT rejected: invalid JWT token ({})", e.getMessage());
                 throw new MessageDeliveryException("WebSocket未认证：Token无效或已过期");

@@ -1,5 +1,6 @@
 package com.zhilin.community.pojo.database;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -10,6 +11,7 @@ import java.time.Instant;
 public class User {
     private Integer userId;
     private String chatNumber;
+    @JsonIgnore
     private String passwordHash;
     private Instant registerDate;
     private Instant lastLogin;

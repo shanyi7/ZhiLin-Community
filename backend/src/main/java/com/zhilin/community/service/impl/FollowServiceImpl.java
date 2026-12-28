@@ -28,13 +28,13 @@ public class FollowServiceImpl implements FollowService {
     }
 
     @Override
-    public void addFollowData(int followerId, int followedId) {
-        followsMapper.addFollowData(followerId, followedId);
+    public int addFollowData(int followerId, int followedId) {
+        return followsMapper.addFollowData(followerId, followedId);
     }
 
     @Override
-    public void removeFollowData(int followerId, int followedId) {
-        followsMapper.removeFollowData(followerId, followedId);
+    public int removeFollowData(int followerId, int followedId) {
+        return followsMapper.removeFollowData(followerId, followedId);
     }
 
     @Override

@@ -85,16 +85,11 @@ public class LikeService {
 
     @Transactional
     public void toggleStar(Integer userId, Integer postId, String action) {
+        // 数据库 stars 表已有 after_star_insert / after_star_delete 触发器自动同步 posts.stars
         if ("star".equals(action)) {
-            int inserted = likesMapper.insertStars(new Star(userId, postId, Instant.now()));
-            if (inserted > 0) {
-                postMapper.updateStarCount(1, postId);
-            }
+            likesMapper.insertStars(new Star(userId, postId, Instant.now()));
         } else {
-            int deleted = likesMapper.deleteStars(userId, postId);
-            if (deleted > 0) {
-                postMapper.updateStarCount(-1, postId);
-            }
+            likesMapper.deleteStars(userId, postId);
         }
     }
 }

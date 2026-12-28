@@ -1,7 +1,10 @@
-package com.zhilin.community.Interceptor;
+package com.zhilin.community.interceptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zhilin.community.pojo.Result;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUserArgumentResolver;
+import com.zhilin.community.security.TokenRevocationService;
 import com.zhilin.community.utils.JwtUtils;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +33,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
     );
 
     private final ObjectMapper objectMapper;
+    private final TokenRevocationService tokenRevocationService;
 
     @Override
     public boolean preHandle(HttpServletRequest request,
@@ -59,17 +63,29 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        if (tokenRevocationService.isRevoked(token, claims)) {
+            log.debug("Token已失效或已被吊销，路径: {}", request.getRequestURI());
+            writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "NOT_LOGIN");
+            return false;
+        }
+
+        Object idClaim = claims.get("id");
+        Integer userId = idClaim instanceof Number num ? num.intValue() : Integer.valueOf(String.valueOf(idClaim));
+        String chatNumber = claims.get("chat_number", String.class);
         String role = claims.get("role", String.class);
         String uri = request.getRequestURI();
+
         if (isAdminOnlyPath(uri) && !"admin".equals(role)) {
-            log.warn("非管理员尝试访问管理接口: {}, role={}", uri, role);
+            log.warn("非管理员尝试访问管理接口: {}, userId={}, role={}", uri, userId, role);
             writeJsonError(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
             return false;
         }
 
-        request.setAttribute("currentUserId", claims.get("id"));
-        request.setAttribute("currentChatNumber", claims.get("chat_number"));
-        request.setAttribute("currentUserRole", role);
+        AuthUser authUser = new AuthUser(userId, chatNumber, role != null ? role : "user");
+        request.setAttribute(CurrentUserArgumentResolver.AUTH_USER_ATTR, authUser);
+        request.setAttribute("currentUserId", userId);
+        request.setAttribute("currentChatNumber", chatNumber);
+        request.setAttribute("currentUserRole", authUser.role());
         return true;
     }
 

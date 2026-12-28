@@ -1,10 +1,13 @@
 package com.zhilin.community.controller;
 
 import com.zhilin.community.pojo.Result;
+import com.zhilin.community.security.AuthUser;
+import com.zhilin.community.security.CurrentUser;
 import com.zhilin.community.service.UserService;
 import com.zhilin.community.utils.AliOSSUtils;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -13,28 +16,31 @@ import java.util.Map;
 
 @Slf4j
 @RestController
+@RequiredArgsConstructor
 public class UploadController {
-    @Autowired
-    private AliOSSUtils aliOSSUtils;
-    @Autowired
-    private UserService userService;
+    private final AliOSSUtils aliOSSUtils;
+    private final UserService userService;
 
     @PutMapping("/user/update-avatar/{chatNumber}")
-    public Result updateUserAvatar(@RequestBody Map<String, String> request,
+    public Result updateUserAvatar(@CurrentUser AuthUser currentUser,
+                                   @RequestBody Map<String, String> request,
                                    @PathVariable String chatNumber) {
+        if (!currentUser.isAdmin() && !currentUser.chatNumber().equals(chatNumber)) {
+            return Result.error("无权修改其他用户头像");
+        }
         String avatarUrl = request.get("avatarUrl");
-        // 更新数据库中的头像Url
+        if (!StringUtils.hasText(avatarUrl)) {
+            return Result.error("头像地址不能为空");
+        }
         boolean res = userService.updateAvatarUrl(avatarUrl, chatNumber);
-        log.info("社区用户：{}；执行头像更新操作--操作结果：{}；新头像Url为：{}", chatNumber, res ? "成功" : "失败", avatarUrl);
+        log.info("社区用户：{}；执行头像更新操作--结果：{}", chatNumber, res ? "成功" : "失败");
         return res ? Result.success(avatarUrl) : Result.error("头像更新失败");
     }
 
     @PostMapping("/upload/image")
     public Result upload(MultipartFile image) throws IOException {
-        //调用阿里云OSS工具类，将上传上来的文件存入阿里云
         String url = aliOSSUtils.upload(image);
-        //将图片上传完成后的url返回，用于浏览器回显展示
-        log.info("上传请求发起成功，图片Url为：{}", url);
+        log.info("图片上传成功: {}", url);
         return Result.success(url);
     }
 }

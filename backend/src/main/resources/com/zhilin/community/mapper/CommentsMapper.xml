@@ -5,11 +5,12 @@
 <mapper namespace="com.zhilin.community.mapper.CommentsMapper">
     <select id="selectAllCommentsAndReplies" resultType="RemarksResponse">
         SELECT
-            ROW_NUMBER() OVER (ORDER BY combined.release_date) AS id,
-            combined.kind, combined.content, combined.release_date, combined.likes, combined.user_id,
+            ROW_NUMBER() OVER (ORDER BY combined.release_date DESC) AS id,
+            combined.origin_id, combined.kind, combined.content, combined.release_date, combined.likes, combined.user_id,
             combined.chat_number, combined.nickname, combined.post_id, combined.parent_comment_id, combined.parent_reply_id
         FROM (
-            SELECT 'comment' AS kind,
+            SELECT comments.comment_id AS origin_id,
+                   'comment' AS kind,
                    comments.content, comments.release_date, comments.likes, comments.user_id,
                    users.chat_number, info.nickname, comments.post_id,
                    NULL AS parent_comment_id,
@@ -20,7 +21,8 @@
 
             UNION ALL
 
-            SELECT 'reply' AS kind,
+            SELECT replies.reply_id AS origin_id,
+                   'reply' AS kind,
                    replies.content, replies.release_date, replies.likes, replies.user_id,
                    users.chat_number, info.nickname, replies.post_id,
                    replies.parent_comment_id, replies.parent_reply_id

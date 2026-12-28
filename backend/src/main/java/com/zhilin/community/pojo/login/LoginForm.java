@@ -1,17 +1,22 @@
 package com.zhilin.community.pojo.login;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.Instant;
-
-/*前端登录界面表单*/
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class LoginForm {
-    private String account;         //账号：社区账号/手机号/邮箱
-    private String password;    //密码
-    private String captcha;         //图形验证码
+    @NotBlank(message = "账号不能为空")
+    @Size(max = 100, message = "账号长度不能超过100个字符")
+    private String account;
+
+    @NotBlank(message = "密码不能为空")
+    @Size(min = 6, max = 64, message = "密码长度需在6-64位之间")
+    private String password;
+
+    private String captcha;
 }

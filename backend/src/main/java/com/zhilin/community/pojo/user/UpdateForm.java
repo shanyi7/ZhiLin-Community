@@ -1,23 +1,41 @@
 package com.zhilin.community.pojo.user;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 
-/*修改个人资料表单*/
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class UpdateForm {
-    private String chatNumber;          //社区账号
-    private String nickname;            //昵称
-    private String avatarUrl;           //头像URL
-    private String gender;              //性别
-    private String briefing;            //简介
-    private String district;            //地区
-    private LocalDate birthday;         //生日
-    private String community;           //隶属社区
-    private String address;             //详细地址
+    private String chatNumber;
+
+    @NotBlank(message = "昵称不能为空")
+    @Size(min = 1, max = 50, message = "昵称长度需在1-50个字符之间")
+    private String nickname;
+
+    @Size(max = 255, message = "头像地址长度不能超过255个字符")
+    private String avatarUrl;
+
+    @Pattern(regexp = "^(male|female|unknown)?$", message = "性别值不合法")
+    private String gender;
+
+    @Size(max = 255, message = "简介不能超过255个字符")
+    private String briefing;
+
+    @Size(max = 50, message = "地区长度不能超过50个字符")
+    private String district;
+
+    private LocalDate birthday;
+
+    @Size(max = 50, message = "所属社区长度不能超过50个字符")
+    private String community;
+
+    @Size(max = 100, message = "详细地址长度不能超过100个字符")
+    private String address;
 }

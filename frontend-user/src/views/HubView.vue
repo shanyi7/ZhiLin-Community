@@ -250,8 +250,11 @@ const logout = async () => {
             cancelButtonText: '取消',
             type: 'warning'
         });
-        const userId = userInfo.userId;
-        await axios.put(`/presence/${userId}?online=false`);
+        try {
+            await axios.post('/logout');
+        } catch {
+            // 即使网络异常也清理本地登录态
+        }
         ElMessage.success('退出成功');
         localStorage.removeItem('token');
         localStorage.removeItem('userInfo');

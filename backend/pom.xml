@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.zhilin</groupId>
     <artifactId>community</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>zhilin-community-backend</name>
     <description>ZhiLin Online Community Backend Service</description>
 
@@ -22,6 +22,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

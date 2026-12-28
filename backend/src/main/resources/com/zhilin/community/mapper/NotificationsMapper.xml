@@ -86,24 +86,18 @@
         SELECT
             COALESCE(SUM(CASE
                 WHEN action_type IN ('comment', 'reply')
-                 AND user_id = #{userId}
-                 AND is_read = 0
                  AND user_id != trigger_user_id
                 THEN 1 ELSE 0
             END), 0) AS interaction_unread,
 
             COALESCE(SUM(CASE
                 WHEN action_type = 'like'
-                 AND user_id = #{userId}
-                 AND is_read = 0
                  AND user_id != trigger_user_id
                 THEN 1 ELSE 0
             END), 0) AS like_unread,
 
             COALESCE(SUM(CASE
                 WHEN action_type = 'system'
-                 AND user_id = #{userId}
-                 AND is_read = 0
                 THEN 1 ELSE 0
             END), 0) AS system_unread,
 
@@ -112,6 +106,8 @@
                 0
             ) AS chat_unread
         FROM notifications
+        WHERE user_id = #{userId}
+          AND is_read = 0
     </select>
 
     <select id="selectDeclarationsByType" resultType="declareNotify">

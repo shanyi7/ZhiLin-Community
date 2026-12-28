@@ -3,6 +3,7 @@ package com.zhilin.community.controller;
 import com.zhilin.community.pojo.Result;
 import com.zhilin.community.pojo.database.User;
 import com.zhilin.community.pojo.register.RegisterForm;
+import jakarta.validation.Valid;
 import com.zhilin.community.service.RegistrationService;
 import com.zhilin.community.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +23,7 @@ public class RegisterController {
     private final UserService userService;
 
     @PostMapping("/user/register")
-    public Result register(@RequestBody RegisterForm form) {
+    public Result register(@Valid @RequestBody RegisterForm form) {
         User registeredUser = registrationService.registerUser(form);
         registeredUser.setPasswordHash(null);
         return Result.success(registeredUser);

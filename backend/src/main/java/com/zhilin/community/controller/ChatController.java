@@ -12,6 +12,7 @@ import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
+import java.security.Principal;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -27,24 +28,36 @@ public class ChatController {
     @Autowired
     private ObjectMapper objectMapper;
 
-    private static ChatMessage buildChatMessage(MessageRequest messageRequest) {
-        Instant timestamp = Instant.parse(messageRequest.getTimestamp());
+    private static ChatMessage buildChatMessage(MessageRequest messageRequest, Integer authoritativeSenderId) {
         ChatMessage chatMessage = new ChatMessage();
-        chatMessage.setMessageType(messageRequest.getMessageType());
+        chatMessage.setMessageType(messageRequest.getMessageType() != null
+                ? messageRequest.getMessageType()
+                : MessageRequest.MessageType.TEXT);
         chatMessage.setContent(messageRequest.getContent());
-        chatMessage.setSenderId(messageRequest.getSenderId());
+        chatMessage.setSenderId(authoritativeSenderId);
         chatMessage.setReceiverId(messageRequest.getReceiverId());
-        chatMessage.setTimestamp(timestamp);
-        chatMessage.setStatus(messageRequest.getStatus());
+        // 使用服务端权威时间戳，避免客户端时钟偏差或伪造
+        chatMessage.setTimestamp(Instant.now());
+        chatMessage.setStatus("DELIVERED");
         return chatMessage;
     }
 
     @MessageMapping("/sendMessage")
-    public void handleMessage(@Payload MessageRequest messageRequest) {
-        ChatMessage chatMessage = buildChatMessage(messageRequest);
+    public void handleMessage(@Payload MessageRequest messageRequest, Principal principal) {
+        if (messageRequest == null || messageRequest.getReceiverId() == null) {
+            return;
+        }
+        // 防水平越权：STOMP 会话已通过 JWT 认证，强制取 Principal 作为发送者ID
+        Integer senderIdInt = principal != null
+                ? Integer.valueOf(principal.getName())
+                : messageRequest.getSenderId();
+        if (senderIdInt == null) {
+            return;
+        }
+
+        ChatMessage chatMessage = buildChatMessage(messageRequest, senderIdInt);
 
         try {
-            chatMessage.setStatus("DELIVERED");
             Long curID = chatService.saveMessage(chatMessage);
             chatMessage.setId(curID);
 
@@ -52,8 +65,9 @@ public class ChatController {
             ackData.put("tempId", messageRequest.getTempId());
             ackData.put("status", "delivered");
             ackData.put("sessionId", chatMessage.getSessionId());
+            ackData.put("messageId", curID);
 
-            String senderId = messageRequest.getSenderId().toString();
+            String senderId = senderIdInt.toString();
             String receiverId = messageRequest.getReceiverId().toString();
             String content = objectMapper.writeValueAsString(ackData);
 

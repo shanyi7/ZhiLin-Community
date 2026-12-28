@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -49,11 +50,37 @@ public class AliOSSUtils {
             throw new BusinessException("UNSUPPORTED_FILE_TYPE", "仅支持 JPG/PNG/GIF/WEBP 格式图片");
         }
 
+        byte[] bytes = multipartFile.getBytes();
+        if (!isValidImageSignature(bytes)) {
+            throw new BusinessException("INVALID_IMAGE_CONTENT", "文件内容不是有效的图片格式");
+        }
+
         String generatedName = UUID.randomUUID() + extension;
         if (isOssConfigured()) {
-            return uploadToAliOss(multipartFile, "image/" + generatedName);
+            return uploadToAliOss(bytes, "image/" + generatedName);
         }
-        return saveToLocalStorage(multipartFile, generatedName);
+        return saveToLocalStorage(bytes, generatedName);
+    }
+
+    private boolean isValidImageSignature(byte[] b) {
+        if (b == null || b.length < 12) {
+            return false;
+        }
+        // JPEG: FF D8 FF
+        if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
+            return true;
+        }
+        // PNG: 89 50 4E 47 0D 0A 1A 0A
+        if ((b[0] & 0xFF) == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) {
+            return true;
+        }
+        // GIF: GIF87a / GIF89a
+        if (b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8') {
+            return true;
+        }
+        // WEBP: RIFF....WEBP
+        return b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
     }
 
     private boolean isOssConfigured() {
@@ -64,7 +91,7 @@ public class AliOSSUtils {
                 && !aliOSSProperties.getAccessKeyId().startsWith("your_");
     }
 
-    private String uploadToAliOss(MultipartFile multipartFile, String objectName) throws IOException {
+    private String uploadToAliOss(byte[] bytes, String objectName) throws IOException {
         String endpoint = aliOSSProperties.getEndpoint();
         String bucketName = aliOSSProperties.getBucketName();
         OSS ossClient = new OSSClientBuilder().build(
@@ -72,7 +99,7 @@ public class AliOSSUtils {
                 aliOSSProperties.getAccessKeyId(),
                 aliOSSProperties.getAccessKeySecret()
         );
-        try (InputStream inputStream = multipartFile.getInputStream()) {
+        try (InputStream inputStream = new ByteArrayInputStream(bytes)) {
             ossClient.putObject(bucketName, objectName, inputStream);
             String[] parts = endpoint.split("//", 2);
             String scheme = parts.length == 2 ? parts[0] : "https:";
@@ -83,11 +110,11 @@ public class AliOSSUtils {
         }
     }
 
-    private String saveToLocalStorage(MultipartFile multipartFile, String generatedName) throws IOException {
+    private String saveToLocalStorage(byte[] bytes, String generatedName) throws IOException {
         Path uploadRoot = Paths.get(localUploadDir).toAbsolutePath().normalize();
         Files.createDirectories(uploadRoot);
         Path target = uploadRoot.resolve(generatedName).normalize();
-        try (InputStream inputStream = multipartFile.getInputStream()) {
+        try (InputStream inputStream = new ByteArrayInputStream(bytes)) {
             Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
         }
         String base = publicBaseUrl.endsWith("/") ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1) : publicBaseUrl;
