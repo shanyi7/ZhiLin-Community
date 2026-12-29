@@ -1,9 +1,14 @@
 <template>
   <aside class="community-sidebar">
-    <!-- 登录态：极简开放式创作者信息条（无厚重套娃外框） -->
+    <!-- 登录态：极简开放式创作者信息条（仅头像破框叠边，昵称与ID完整落于纯白区） -->
     <section v-if="isLoggedIn" class="creator-strip">
       <div class="creator-banner" @click="goProfile">
-        <img :src="profileCoverImg" alt="" class="creator-banner-img" />
+        <img
+          :src="userStore.userInfo.coverUrl || profileCoverImg"
+          alt=""
+          class="creator-banner-img"
+          @error="(e) => (e.target.src = profileCoverImg)"
+        />
       </div>
 
       <div class="creator-head" @click="goProfile">
@@ -30,7 +35,7 @@
           <span>粉丝</span>
         </button>
         <span class="metric-divider"></span>
-        <button type="button" class="metric-cell accent" @click="goProfileTab('UserCollections')">
+        <button type="button" class="metric-cell accent" @click="goProfileTab('UserPosts')">
           <strong>{{ stats.likes }}</strong>
           <span>获赞</span>
         </button>
@@ -252,10 +257,13 @@ onMounted(loadSidebarData)
 }
 
 .creator-banner {
-  height: 62px;
-  border-radius: 4px;
+  position: relative;
+  height: 76px;
+  border-radius: 8px;
   overflow: hidden;
   cursor: pointer;
+  background: var(--zl-bg-subtle);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
 }
 
 .creator-banner-img {
@@ -263,35 +271,45 @@ onMounted(loadSidebarData)
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.28s ease;
+}
+
+.creator-banner:hover .creator-banner-img {
+  transform: scale(1.03);
 }
 
 .creator-head {
   display: flex;
-  align-items: flex-end;
-  gap: 11px;
-  margin-top: -20px;
-  padding: 0 6px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0 8px;
   cursor: pointer;
 }
 
 .creator-avatar {
-  width: 48px;
-  height: 48px;
+  position: relative;
+  z-index: 2;
+  margin-top: -24px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   object-fit: cover;
   border: 3px solid #ffffff;
   background: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
   flex-shrink: 0;
 }
 
 .creator-ident {
-  padding-bottom: 2px;
+  padding-top: 8px;
   min-width: 0;
+  flex: 1;
 }
 
 .creator-name {
   font-size: 15px;
   font-weight: 800;
+  line-height: 1.3;
   color: var(--zl-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -299,6 +317,7 @@ onMounted(loadSidebarData)
 }
 
 .creator-id {
+  margin-top: 2px;
   font-size: 11.5px;
   color: var(--zl-text-muted);
   font-variant-numeric: tabular-nums;

@@ -10,10 +10,10 @@ export function useChatSocket({ onAck, onMessage, onPresence }) {
   const sendHeartbeat = () => {
     if (!client.value?.connected) return
     client.value.publish({
-      destination: '/heartbeat',
+      destination: '/app/heartbeat',
       body: JSON.stringify({
         deviceName: 'web-client',
-        agentVersion: '1.2.0',
+        agentVersion: '1.2.2',
         timestamp: Date.now()
       })
     })
@@ -34,7 +34,8 @@ export function useChatSocket({ onAck, onMessage, onPresence }) {
         connected.value = true
         stomp.subscribe('/user/queue/ack', (frame) => {
           try {
-            onAck?.(JSON.parse(frame.body))
+            const parsed = JSON.parse(frame.body)
+            onAck?.(typeof parsed === 'string' ? JSON.parse(parsed) : parsed)
           } catch {
             // ignore malformed frame
           }

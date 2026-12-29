@@ -39,8 +39,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import LeftNavRail from '@/components/common/LeftNavRail.vue'
-import PostList from '@/components/posts/PostList.vue'
 import PostInput from '@/components/posts/PostInput.vue'
+import PostList from '@/components/posts/PostList.vue'
 import CommunitySidebar from '@/components/common/CommunitySidebar.vue'
 import { getFollowedPosts, formatPost } from '@/api/post'
 

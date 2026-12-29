@@ -67,19 +67,36 @@
     </header>
 
     <!-- 全出血浅灰点阵编辑区（零俗套多色渐变叠加，纯色极简纸面质感） -->
-    <section class="editorial-hero">
+    <section ref="heroSectionRef" class="editorial-hero">
+      <!-- 初次加载/刷新一次性手绘纸飞机联动标题与回环滑翔特效（落地后无缝停靠右侧便签左上角） -->
+      <HeroPaperPlane
+        :hero-el="heroSectionRef"
+        :memo-el="memoViewportRef"
+        @flight-start="handleFlightStart"
+        @subline-progress="handleSublineProgress"
+        @highlight-progress="handleHighlightProgress"
+        @highlight-lift="handleHighlightLift"
+        @landed="handlePlaneLanded"
+        @trail-done="planeTailReady = true"
+      />
+
       <div class="hero-inner">
         <!-- 左侧：精炼社区主张 + 核心行动区 + 极简无框话题筛选 -->
         <div class="hero-copy">
           <div class="live-eyebrow">
-            <svg class="eyebrow-star" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-              <path d="M7 0.8Q7 7 13.2 7Q7 7 7 13.2Q7 7 0.8 7Q7 7 7 0.8Z" fill="#1677FF" />
-            </svg>
+            <span class="eyebrow-star-wrap" :class="{ 'star-wake': eyebrowWakeActive }">
+              <svg class="eyebrow-star" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                <path d="M7 0.8Q7 7 13.2 7Q7 7 7 13.2Q7 7 0.8 7Q7 7 7 0.8Z" fill="#1677FF" />
+              </svg>
+            </span>
             <span>知趣 · 发现新鲜事</span>
           </div>
 
           <h1 class="hero-title">
-            把正在发生的<span class="blue-highlight">
+            把正在发生的<span
+              class="blue-highlight"
+              :class="{ 'is-breeze-lifted': highlightLiftActive }"
+            >
               有趣日常
               <svg
                 class="highlight-stroke"
@@ -88,14 +105,24 @@
                 preserveAspectRatio="none"
                 aria-hidden="true"
               >
+                <defs>
+                  <clipPath id="hero-highlight-reveal-clip">
+                    <rect x="0" y="0" :width="highlightRevealWidth" height="12" />
+                  </clipPath>
+                </defs>
                 <path
+                  clip-path="url(#hero-highlight-reveal-clip)"
                   d="M2 8.5C48 3.2 128 2.4 178 6.8C130 5.6 52 7.2 6 11.2Z"
                   fill="#1677FF"
-                  fill-opacity="0.36"
+                  fill-opacity="0.42"
                 />
               </svg>
             </span><br />
-            <span class="title-subline">讲给同频的人听</span>
+            <span
+              class="title-subline"
+              :class="{ 'breeze-active': sublineWaveActive }"
+              :style="sublineWaveStyle"
+            >讲给同频的人听</span>
           </h1>
 
           <p class="hero-sub">
@@ -141,8 +168,105 @@
             <div class="memo-back memo-back-1" aria-hidden="true"></div>
 
             <!-- 顶部 3D 翻页便签主体（顶栏与翻页箭头常驻不卸载，连点不丢事件、无白屏闪烁） -->
-            <div class="memo-viewport">
-              <article v-if="activeSpotlight" class="memo-card">
+            <div ref="memoViewportRef" class="memo-viewport">
+              <!-- 停驻在卡片左上角的手绘纸飞机角标（破框点缀；悬浮轻扬，点击轻点头并翻看下一张「拾刻」便签） -->
+              <button
+                v-if="planeLanded"
+                type="button"
+                class="memo-plane-perch"
+                :class="{
+                  'instant-enter': planeInstantEnter,
+                  'just-landed': planeJustLanded,
+                  'is-nodding': planeNodding
+                }"
+                title="点击纸飞机，翻看下一张「拾刻」便签"
+                aria-label="点击纸飞机，翻看下一张拾刻便签"
+                @click="handlePlaneClick"
+              >
+                <!-- 停驻余韵：长航迹消散后柔和浮现的 3 段极短手绘虚线小尾巴 -->
+                <svg
+                  class="perch-tail-curl"
+                  :class="{ visible: planeTailReady }"
+                  viewBox="0 0 34 26"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3 22 C11 21, 20 16, 28 7"
+                    stroke="#1677FF"
+                    stroke-opacity="0.34"
+                    stroke-width="1.5"
+                    stroke-dasharray="3.2 4.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+
+                <!-- 同款手绘双色纸飞机 -->
+                <svg
+                  class="perch-plane-svg"
+                  viewBox="-2 -2 40 34"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M35.5 14.5 L11.4 14.4 L4.4 24.2 C3.8 25.0 4.5 26.0 5.4 25.6 L14.8 22.6 L11.4 14.4 Z"
+                    fill="#F4F9FF"
+                    stroke="#1677FF"
+                    stroke-width="1.65"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M35.5 14.5 L11.4 14.4 L14.8 22.6 L19.8 17.5 Z"
+                    fill="#CFE4FF"
+                    stroke="#1677FF"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M35.5 14.5 L2.6 3.6 C1.7 3.3 1.2 4.2 1.9 4.9 L11.4 14.4 L35.5 14.5 Z"
+                    fill="#FFFFFF"
+                    stroke="#1677FF"
+                    stroke-width="1.65"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M9.4 8.3 L24.2 12.2"
+                    stroke="#1677FF"
+                    stroke-opacity="0.28"
+                    stroke-width="1.15"
+                    stroke-linecap="round"
+                  />
+                </svg>
+
+                <!-- 落角/点击瞬间轻闪的品牌同款四角星芒 ✦ -->
+                <svg
+                  v-if="planeSparkleActive"
+                  class="perch-sparkle"
+                  viewBox="0 0 28 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    class="sp-main"
+                    d="M19 1 Q19 7 25 7 Q19 7 19 13 Q19 7 13 7 Q19 7 19 1 Z"
+                    fill="#1677FF"
+                  />
+                  <path
+                    class="sp-sub"
+                    d="M7 13 Q7 17 11 17 Q7 17 7 21 Q7 17 3 17 Q7 17 7 13 Z"
+                    fill="#60A5FA"
+                  />
+                </svg>
+              </button>
+
+              <article
+                v-if="activeSpotlight"
+                class="memo-card"
+                :class="{ 'plane-landed-bump': cardBumpActive }"
+              >
                 <!-- 顶部极简装订孔 -->
                 <div class="memo-punches" aria-hidden="true">
                   <span v-for="n in 5" :key="n" class="punch-hole"></span>
@@ -151,7 +275,7 @@
                 <!-- 便签顶栏 + 虚线撕页线（常驻挂载，保证快速连点翻页流畅零丢失） -->
                 <div class="memo-head">
                   <div class="memo-label">
-                    <span class="live-beacon"></span>
+                    <span class="live-beacon" :class="{ 'beacon-ping': beaconPingActive }"></span>
                     <span class="shike-brand">拾刻</span>
                     <span class="memo-label-sep" aria-hidden="true">·</span>
                     <span class="memo-label-sub">热议</span>
@@ -212,6 +336,7 @@
                             :src="activeSpotlight.images[0]"
                             alt=""
                             class="memo-single-thumb"
+                            @error="(e) => (e.target.style.display = 'none')"
                           />
                         </div>
 
@@ -234,6 +359,7 @@
                               :src="img"
                               alt=""
                               class="memo-thumb"
+                              @error="(e) => (e.target.style.display = 'none')"
                             />
                           </div>
                         </template>
@@ -299,8 +425,9 @@
               </span>
             </div>
             <span v-if="spotlightList.length > 1" class="flip-hint">
-              <Mouse :size="13" :stroke-width="1.8" />
-              <span>滚轮或点击折角翻页</span>
+              <Mouse :size="13" :stroke-width="1.8" class="hint-desktop-only" />
+              <span class="hint-desktop-only">滚轮或点击折角翻页</span>
+              <span class="hint-mobile-only">轻点折角或箭头翻页</span>
             </span>
           </div>
         </div>
@@ -311,6 +438,19 @@
     <main ref="feedSectionRef" class="welcome-main">
       <div class="editorial-grid">
         <section class="main-stream">
+          <div class="mobile-search-wrap">
+            <el-input
+              v-model="searchQuery"
+              placeholder="搜索趣事、校园话题、用户..."
+              clearable
+              class="editorial-search"
+            >
+              <template #prefix>
+                <Search :size="15" :stroke-width="2" class="search-ic" />
+              </template>
+            </el-input>
+          </div>
+
           <div class="stream-header">
             <div class="stream-tabs">
               <button
@@ -361,7 +501,7 @@
         </section>
 
         <div class="side-rail">
-          <CommunitySidebar :guest-mode="true" />
+          <CommunitySidebar :guest-mode="!userStore.isLoggedIn" />
         </div>
       </div>
     </main>
@@ -369,7 +509,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Search,
@@ -390,6 +530,7 @@ import {
   X
 } from 'lucide-vue-next'
 import BrandMark from '@/components/common/BrandMark.vue'
+import HeroPaperPlane from '@/components/common/HeroPaperPlane.vue'
 import PostList from '@/components/posts/PostList.vue'
 import CommunitySidebar from '@/components/common/CommunitySidebar.vue'
 import { useUserStore } from '@/stores/user'
@@ -411,7 +552,124 @@ const sortMode = ref('hot')
 const spotlightIndex = ref(0)
 const flipDirection = ref('next')
 const feedSectionRef = ref(null)
+const heroSectionRef = ref(null)
+const memoViewportRef = ref(null)
+
+// 手绘纸飞机停驻、标题文字实时联动与点击彩蛋状态
+const planeLanded = ref(false)
+const planeInstantEnter = ref(false)
+const planeTailReady = ref(false)
+const planeJustLanded = ref(false)
+const planeNodding = ref(false)
+const planeSparkleActive = ref(false)
+const cardBumpActive = ref(false)
+const beaconPingActive = ref(false)
+const shouldAnimatePlaneOnBoot = () => {
+  if (typeof window === 'undefined') return false
+  const reduceMotion =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return !reduceMotion && window.innerWidth >= 960
+}
+
+const eyebrowWakeActive = ref(false)
+// 桌面端首屏待纸飞机亲手一笔绘出蓝笔下划线（避免前 420ms 闪烁后再消失）；窄屏/减弱动效直接完整展示
+const highlightReveal = ref(shouldAnimatePlaneOnBoot() ? 0 : 1)
+const highlightLiftActive = ref(false)
+const sublineWaveProgress = ref(0)
+const sublineWaveActive = ref(false)
+const planeTimers = []
 let lastWheelTime = 0
+
+// 「有趣日常」蓝笔弧线下划线实时绘出宽度（原生 SVG clipPath，从 0 -> 180 随纸飞机掠过一笔绘出）
+const highlightRevealWidth = computed(() =>
+  Number((Math.max(0, Math.min(1, highlightReveal.value)) * 180).toFixed(1))
+)
+
+// 「讲给同频的人听」随纸飞机掠过的极轻柔晴空光泽流
+const sublineWaveStyle = computed(() => {
+  if (!sublineWaveActive.value) return {}
+  const pos = (-18 + sublineWaveProgress.value * 136).toFixed(1)
+  return { '--breeze-x': `${pos}%` }
+})
+
+const schedulePlaneTimer = (fn, ms) => {
+  const id = setTimeout(fn, ms)
+  planeTimers.push(id)
+  return id
+}
+
+const handleFlightStart = () => {
+  // 起飞瞬间：将蓝笔下划线重置为待绘状态，并轻旋点亮眉标星芒 ✦ 呼应起航
+  highlightReveal.value = 0
+  eyebrowWakeActive.value = true
+  schedulePlaneTimer(() => {
+    eyebrowWakeActive.value = false
+  }, 820)
+}
+
+const handleSublineProgress = (p) => {
+  sublineWaveProgress.value = p
+  sublineWaveActive.value = p > 0.01 && p < 0.99
+}
+
+const handleHighlightProgress = (p) => {
+  // 取单调递增，确保下划线一笔绘出绝不回退
+  if (p > highlightReveal.value) {
+    highlightReveal.value = p
+  }
+}
+
+const handleHighlightLift = () => {
+  highlightLiftActive.value = true
+  schedulePlaneTimer(() => {
+    highlightLiftActive.value = false
+  }, 820)
+}
+
+const triggerSparkleAndPing = () => {
+  planeSparkleActive.value = false
+  beaconPingActive.value = false
+  requestAnimationFrame(() => {
+    planeSparkleActive.value = true
+    beaconPingActive.value = true
+    schedulePlaneTimer(() => {
+      planeSparkleActive.value = false
+    }, 620)
+    schedulePlaneTimer(() => {
+      beaconPingActive.value = false
+    }, 760)
+  })
+}
+
+const handlePlaneLanded = ({ instant } = {}) => {
+  planeInstantEnter.value = Boolean(instant)
+  planeLanded.value = true
+  if (instant) {
+    planeTailReady.value = true
+    return
+  }
+  planeJustLanded.value = true
+  cardBumpActive.value = true
+  triggerSparkleAndPing()
+  schedulePlaneTimer(() => {
+    planeJustLanded.value = false
+  }, 560)
+  schedulePlaneTimer(() => {
+    cardBumpActive.value = false
+  }, 380)
+}
+
+// 彩蛋 A：点击停驻在卡片左上角的手绘纸飞机 -> 轻点头跃动 + 星芒轻闪 + 翻看下一张「拾刻」便签
+const handlePlaneClick = () => {
+  if (!planeNodding.value) {
+    planeNodding.value = true
+    schedulePlaneTimer(() => {
+      planeNodding.value = false
+    }, 420)
+  }
+  triggerSparkleAndPing()
+  stepSpotlight(1)
+}
 
 const topics = [
   { label: '全部', keyword: '' },
@@ -582,6 +840,12 @@ onMounted(() => {
   userStore.initFromLocalStorage()
   loadPosts(true)
 })
+
+onBeforeUnmount(() => {
+  while (planeTimers.length) {
+    clearTimeout(planeTimers.pop())
+  }
+})
 </script>
 
 <style scoped>
@@ -727,6 +991,8 @@ onMounted(() => {
 
 /* 全出血纯色微点阵桌面纸感 Hero（彻底告别蓝青多色渐变云雾） */
 .editorial-hero {
+  position: relative;
+  overflow-x: clip;
   background-color: #f7f9fc;
   background-image: radial-gradient(#dde5f0 1px, transparent 1px);
   background-size: 24px 24px;
@@ -734,6 +1000,8 @@ onMounted(() => {
 }
 
 .hero-inner {
+  position: relative;
+  z-index: 2;
   max-width: var(--zl-container-max);
   margin: 0 auto;
   padding: 36px 28px 34px;
@@ -754,10 +1022,47 @@ onMounted(() => {
   margin-bottom: 14px;
 }
 
+.eyebrow-star-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
 .eyebrow-star {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
+  transform-origin: center;
+}
+
+/* 纸飞机起飞瞬间：眉标星芒 ✦ 轻旋点亮并荡开一圈晴空光晕 */
+.eyebrow-star-wrap.star-wake .eyebrow-star {
+  animation: eyebrow-star-twinkle 0.72s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.eyebrow-star-wrap.star-wake::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(22, 119, 255, 0.65);
+  animation: beacon-sonar 0.72s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes eyebrow-star-twinkle {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  42% {
+    transform: scale(1.42) rotate(90deg);
+  }
+  100% {
+    transform: scale(1) rotate(180deg);
+  }
 }
 
 .hero-title {
@@ -770,14 +1075,52 @@ onMounted(() => {
 }
 
 .title-subline {
+  display: inline-block;
   font-weight: 800;
   color: #1e293b;
+  transition: color 0.25s ease;
+}
+
+/* 纸飞机从下方掠过时，一道清透晴空微蓝光泽随飞机机头轻轻拂过「讲给同频的人听」 */
+.title-subline.breeze-active {
+  background-image: linear-gradient(
+    90deg,
+    #1e293b 0%,
+    #1e293b calc(var(--breeze-x, -20%) - 18%),
+    #1677ff var(--breeze-x, -20%),
+    #1e293b calc(var(--breeze-x, -20%) + 18%),
+    #1e293b 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .blue-highlight {
   position: relative;
   display: inline-block;
   color: var(--zl-blue);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.35s ease;
+}
+
+/* 纸飞机划出蓝笔下划线时，「有趣日常」顺风轻扬 2.5px 并绽开极克制日光微亮 */
+.blue-highlight.is-breeze-lifted {
+  animation: highlight-breeze-lift 0.78s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+@keyframes highlight-breeze-lift {
+  0% {
+    transform: translateY(0);
+    filter: brightness(1);
+  }
+  38% {
+    transform: translateY(-2.5px);
+    filter: brightness(1.14) drop-shadow(0 4px 10px rgba(22, 119, 255, 0.22));
+  }
+  100% {
+    transform: translateY(0);
+    filter: brightness(1);
+  }
 }
 
 .highlight-stroke {
@@ -788,6 +1131,7 @@ onMounted(() => {
   width: calc(100% + 4px);
   height: 10px;
   pointer-events: none;
+  will-change: clip-path;
 }
 
 .hero-sub {
@@ -974,6 +1318,161 @@ onMounted(() => {
   perspective: 1100px;
 }
 
+/* =========================================================================
+   停驻在「拾刻 · 热议」便签左上角的手绘纸飞机角标与落角/点击彩蛋动效
+   ========================================================================= */
+.memo-plane-perch {
+  position: absolute;
+  top: -18px;
+  left: -17px;
+  width: 40px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+}
+
+.memo-plane-perch.instant-enter {
+  animation: plane-fade-in 0.35s ease both;
+}
+
+.memo-plane-perch:focus-visible .perch-plane-svg {
+  filter: drop-shadow(0 0 0 2px rgba(22, 119, 255, 0.35))
+    drop-shadow(0 4px 8px rgba(22, 119, 255, 0.25));
+}
+
+.perch-plane-svg {
+  width: 40px;
+  height: 34px;
+  display: block;
+  overflow: visible;
+  transform-origin: 21px 17px;
+  transform: rotate(-18deg);
+  filter: drop-shadow(0 3px 6px rgba(22, 119, 255, 0.2));
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.24s ease;
+}
+
+/* 鼠标轻划停驻纸飞机：微微抬翼跃起，暗示可点击 */
+.memo-plane-perch:hover .perch-plane-svg {
+  transform: rotate(-24deg) translate(1px, -2.5px) scale(1.08);
+  filter: drop-shadow(0 6px 12px rgba(22, 119, 255, 0.28));
+}
+
+.memo-plane-perch:active .perch-plane-svg {
+  transform: rotate(-14deg) translateY(0.5px) scale(0.98);
+}
+
+/* 着陆瞬间的轻盈落稳微弹 */
+.memo-plane-perch.just-landed .perch-plane-svg {
+  animation: plane-settle 0.48s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
+/* 点击彩蛋 A：纸飞机欢快轻点头 + 翼梢轻颤，并翻开下一张「拾刻」便签 */
+.memo-plane-perch.is-nodding .perch-plane-svg {
+  animation: plane-nod-hop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* 停驻余韵：3段极短手绘虚线小尾巴（待长航迹消散后柔和淡入） */
+.perch-tail-curl {
+  position: absolute;
+  left: -17px;
+  top: 15px;
+  width: 30px;
+  height: 22px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease, transform 0.24s ease;
+}
+
+.perch-tail-curl.visible {
+  opacity: 0.92;
+}
+
+.memo-plane-perch:hover .perch-tail-curl.visible {
+  opacity: 1;
+  transform: translate(-1.5px, 1px);
+}
+
+/* 落角 / 点击瞬间的同款四角品牌微星 ✦ */
+.perch-sparkle {
+  position: absolute;
+  right: -13px;
+  top: -11px;
+  width: 26px;
+  height: 22px;
+  pointer-events: none;
+}
+
+.perch-sparkle .sp-main {
+  transform-origin: 19px 7px;
+  animation: sparkle-pop 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.perch-sparkle .sp-sub {
+  transform-origin: 7px 17px;
+  animation: sparkle-pop 0.56s 0.08s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes plane-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes plane-settle {
+  0% {
+    transform: rotate(-18deg) scale(1);
+  }
+  38% {
+    transform: rotate(-12deg) translate(1px, 2px) scale(0.96);
+  }
+  74% {
+    transform: rotate(-20deg) translate(0, -1px) scale(1.02);
+  }
+  100% {
+    transform: rotate(-18deg) scale(1);
+  }
+}
+
+@keyframes plane-nod-hop {
+  0% {
+    transform: rotate(-18deg) translate(0, 0) scale(1);
+  }
+  30% {
+    transform: rotate(-4deg) translate(3px, 2.5px) scale(1.06);
+  }
+  66% {
+    transform: rotate(-26deg) translate(1px, -3.5px) scale(1.08);
+  }
+  100% {
+    transform: rotate(-18deg) translate(0, 0) scale(1);
+  }
+}
+
+@keyframes sparkle-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-20deg);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.12) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.45) rotate(22deg);
+  }
+}
+
 .memo-card {
   position: relative;
   height: 298px;
@@ -989,6 +1488,26 @@ onMounted(() => {
   transform-origin: top center;
   backface-visibility: hidden;
   overflow: hidden;
+}
+
+/* 纸飞机触角瞬间：卡片承接重量的极轻微 1.8px 下沉回弹 */
+.memo-card.plane-landed-bump {
+  animation: memo-land-cushion 0.36s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+@keyframes memo-land-cushion {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  35% {
+    transform: translateY(1.8px) rotate(-0.32deg);
+  }
+  72% {
+    transform: translateY(-0.5px) rotate(0.1deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
 }
 
 .skeleton-box {
@@ -1051,10 +1570,31 @@ onMounted(() => {
 }
 
 .live-beacon {
+  position: relative;
   width: 6.5px;
   height: 6.5px;
   border-radius: 50%;
   background: var(--zl-blue);
+}
+
+.live-beacon.beacon-ping::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--zl-blue);
+  animation: beacon-sonar 0.72s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes beacon-sonar {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
 }
 
 .note-code {
@@ -1456,6 +1996,15 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
+.hint-mobile-only {
+  display: none;
+}
+
+.mobile-search-wrap {
+  display: none;
+  padding: 14px 0 4px;
+}
+
 /* 纯白开放式双栏主体 */
 .welcome-main {
   max-width: var(--zl-container-max);
@@ -1591,6 +2140,23 @@ onMounted(() => {
   .top-nav,
   .header-search {
     display: none;
+  }
+
+  .mobile-search-wrap {
+    display: block;
+  }
+
+  .hint-desktop-only {
+    display: none;
+  }
+
+  .hint-mobile-only {
+    display: inline;
+  }
+
+  .memo-plane-perch {
+    left: -8px;
+    top: -16px;
   }
 
   .header-inner,

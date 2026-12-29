@@ -1,5 +1,6 @@
 package com.zhilin.community.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zhilin.community.interceptor.JwtChannelInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private static final long[] HEARTBEAT = {30000, 30000};
 
     private final JwtChannelInterceptor jwtChannelInterceptor;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.cors.allowed-origin-patterns:http://localhost:2107,http://localhost:4869}")
     private String allowedOriginPatterns;
@@ -69,7 +71,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public boolean configureMessageConverters(List<MessageConverter> messageConverters) {
-        messageConverters.add(new MappingJackson2MessageConverter());
-        return true;
+        // 复用 Spring Boot 自动配置的 ObjectMapper（已注册 JavaTimeModule，支持 java.time.Instant）
+        MappingJackson2MessageConverter converter = new MappingJackson2MessageConverter();
+        converter.setObjectMapper(objectMapper);
+        messageConverters.add(converter);
+        return false;
     }
 }

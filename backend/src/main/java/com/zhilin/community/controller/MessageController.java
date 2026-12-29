@@ -9,7 +9,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 
 @RestController
 @RequestMapping("/chat/messages")
@@ -21,10 +24,26 @@ public class MessageController {
     public Result getHistory(
             @CurrentUser AuthUser currentUser,
             @RequestParam Long contactId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime beforeTime,
+            @RequestParam(required = false) String beforeTime,
             @RequestParam(defaultValue = "10") int size) {
         int safeSize = Math.min(Math.max(size, 1), 100);
-        return Result.success(messageService.getMessageHistory(currentUser.userId().longValue(), contactId, beforeTime, safeSize));
+        Instant beforeInstant = parseBeforeTime(beforeTime);
+        return Result.success(messageService.getMessageHistory(currentUser.userId().longValue(), contactId, beforeInstant, safeSize));
+    }
+
+    private Instant parseBeforeTime(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Instant.now();
+        }
+        try {
+            return Instant.parse(raw.trim());
+        } catch (DateTimeParseException ignored) {
+            try {
+                return LocalDateTime.parse(raw.trim()).atZone(ZoneId.of("Asia/Shanghai")).toInstant();
+            } catch (DateTimeParseException e) {
+                return Instant.now();
+            }
+        }
     }
 
     @PostMapping("/markRead")

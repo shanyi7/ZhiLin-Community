@@ -3,6 +3,7 @@ package com.zhilin.community.mapper;
 import com.zhilin.community.pojo.database.ChatMessage;
 import org.apache.ibatis.annotations.*;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -18,7 +19,7 @@ public interface ChatMessageMapper {
     List<ChatMessage> selectMessagesBeforeTime(
             @Param("userId") Long userId,
             @Param("contactId") Long contactId,
-            @Param("beforeTime") LocalDateTime beforeTime,
+            @Param("beforeTime") Instant beforeTime,
             @Param("pageSize") int pageSize
     );
 

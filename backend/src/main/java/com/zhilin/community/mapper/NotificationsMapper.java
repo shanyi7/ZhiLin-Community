@@ -21,7 +21,7 @@ public interface NotificationsMapper {
 
     NotifyCount selectNotifyCountByUserId(int userId);
 
-    List<DeclareNotify> selectDeclarationsByType(@Param("targetType") String type);
+    List<DeclareNotify> selectDeclarationsByType(@Param("userId") int userId, @Param("targetType") String type);
 
     void markNotificationsAsRead(int userId, String notifyType);
 

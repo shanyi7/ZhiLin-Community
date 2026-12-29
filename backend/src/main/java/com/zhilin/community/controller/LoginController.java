@@ -39,11 +39,12 @@ public class LoginController {
         String sessionId = request.getSession().getId();
         String captchaKey = CAPTCHA_PREFIX + sessionId;
         String storedCode = redisTemplate.opsForValue().get(captchaKey);
+        // 无论校验是否通过，图形验证码一次性作废，防止3分钟窗口内暴力枚举
+        redisTemplate.delete(captchaKey);
         if (!StringUtils.hasText(storedCode) || !form.getCaptcha().trim().equalsIgnoreCase(storedCode)) {
-            return Result.error("验证码错误");
+            return Result.error("验证码错误或已失效，请点击刷新后重试");
         }
 
-        redisTemplate.delete(captchaKey);
         return loginService.validateLogin(form.getAccount().trim(), form.getPassword());
     }
 

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.Map;
 
 @RestController
@@ -22,6 +22,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdminController {
 
+    private static final ZoneId APP_ZONE = ZoneId.of("Asia/Shanghai");
     private final AdminService adminService;
 
     @GetMapping("/dashboard/stats")
@@ -39,10 +40,8 @@ public class AdminController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
-        Instant startInstant = startDate != null ? startDate.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
-        Instant endInstant = endDate != null
-                ? endDate.atTime(23, 59, 59, 999_999_999).atZone(ZoneOffset.UTC).toInstant()
-                : null;
+        Instant startInstant = startDate != null ? startDate.atStartOfDay(APP_ZONE).toInstant() : null;
+        Instant endInstant = endDate != null ? endDate.plusDays(1).atStartOfDay(APP_ZONE).toInstant() : null;
         PageInfo<UserAccountVO> pageInfo = adminService.getAccounts(pageNum, pageSize, chatNumber, status, role, startInstant, endInstant);
         return Result.success(pageInfo);
     }
@@ -145,10 +144,8 @@ public class AdminController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
-        Instant startInstant = startDate != null ? startDate.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
-        Instant endInstant = endDate != null
-                ? endDate.atTime(23, 59, 59, 999_999_999).atZone(ZoneOffset.UTC).toInstant()
-                : null;
+        Instant startInstant = startDate != null ? startDate.atStartOfDay(APP_ZONE).toInstant() : null;
+        Instant endInstant = endDate != null ? endDate.plusDays(1).atStartOfDay(APP_ZONE).toInstant() : null;
         PageInfo<AdminMessageVO> pageInfo = adminService.getAdminMessages(
                 pageNum, pageSize, keyword, senderNickname, messageType, startInstant, endInstant);
         return Result.success(pageInfo);

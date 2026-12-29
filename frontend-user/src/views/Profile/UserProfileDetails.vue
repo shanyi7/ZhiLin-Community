@@ -63,19 +63,31 @@ const editProfile = () => {
     router.push('/hub/profile/edit');
 };
 
-const basicInfo = computed(() => [
-    { label: '性别', value: state.userInfo.gender || '暂无' },
-    { label: '简介', value: state.userInfo.briefing || '暂无' },
-    { label: '手机', value: state.userInfo.phone || '暂无' },
-    { label: '邮箱', value: state.userInfo.email || '暂无' },
-    { label: '地区', value: state.userInfo.region || '暂无' },
-    { label: '生日', value: state.userInfo.birthday || '暂无' },
-]);
+const basicInfo = computed(() => {
+    const rows = [
+        { label: '性别', value: state.userInfo.gender || '暂无' },
+        { label: '简介', value: state.userInfo.briefing || '暂无' },
+        { label: '地区', value: state.userInfo.region || '暂无' }
+    ]
+    if (isOwnProfile.value) {
+        rows.splice(
+            2,
+            0,
+            { label: '手机', value: state.userInfo.phone || '暂无' },
+            { label: '邮箱', value: state.userInfo.email || '暂无' }
+        )
+        rows.push({ label: '生日', value: state.userInfo.birthday || '暂无' })
+    }
+    return rows
+})
 
-const communityInfo = computed(() => [
-    { label: '兴趣圈子', value: state.userInfo.community || '暂未填写' },
-    { label: '常驻地点', value: state.userInfo.local || '暂未填写' },
-]);
+const communityInfo = computed(() => {
+    const rows = [{ label: '兴趣圈子', value: state.userInfo.community || '暂未填写' }]
+    if (isOwnProfile.value) {
+        rows.push({ label: '常驻地点', value: state.userInfo.local || '暂未填写' })
+    }
+    return rows
+})
 watch(chatNumber, () => {
     if (chatNumber.value) loadUserInfo();
 });
@@ -89,12 +101,12 @@ const loadUserInfo = async () => {
         state.userInfo = {
             gender: genderConverter.toCN(data.gender),
             briefing: data.briefing || '这个人很懒，什么都没留下~',
-            phone: data.phoneNumber || '暂无',
-            email: data.email || '暂无',
-            region: data.district || '暂无',
-            birthday: data.birthday || '暂无',
-            community: data.community || '暂无',
-            local: data.address || '暂无',
+            phone: data.phoneNumber || '',
+            email: data.email || '',
+            region: data.district || '',
+            birthday: data.birthday || '',
+            community: data.community || '',
+            local: data.address || '',
         };
     } catch (error) {
         handleApiError(error, '无法加载用户资料');
@@ -107,21 +119,15 @@ const genderConverter = {
         const map = new Map([
             ['male', '男'],
             ['female', '女'],
-            [null, '未知'],
-            [undefined, '未知']
+            [null, '保密'],
+            [undefined, '保密']
         ])
-        return map.get(gender?.toLowerCase()) || '未知'
-    },
-    toEN: (cn) => {
-        const reverseMap = new Map([
-            ['男', 'male'],
-            ['女', 'female']
-        ])
-        return reverseMap.get(cn) || ''
+        return map.get(gender?.toLowerCase()) || '保密'
     }
 }
 const handleApiError = (error, defaultMsg) => {
     console.error('API Error:', error);
+    if (error?.isAxiosError || error?.message === 'NOT_LOGIN') return;
     const message = error.response?.data?.msg || error.response?.data?.message || defaultMsg;
     ElMessage.error(message);
 };

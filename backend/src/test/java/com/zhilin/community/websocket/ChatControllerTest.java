@@ -16,6 +16,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.security.Principal;
 import java.time.Instant;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -62,7 +63,7 @@ class ChatControllerTest {
         verify(messagingTemplate).convertAndSendToUser(
                 eq("123"),
                 eq("/queue/ack"),
-                any(String.class)
+                any(Map.class)
         );
         verify(messagingTemplate).convertAndSendToUser(
                 eq("456"),

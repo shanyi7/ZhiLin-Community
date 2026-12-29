@@ -28,6 +28,9 @@ import java.util.concurrent.TimeUnit;
 public class AuthController {
     private static final String CAPTCHA_PREFIX = "captcha:";
     public static final String RESET_TOKEN_PREFIX = "reset:token:";
+    public static final String BIND_VERIFIED_PREFIX = "bind:verified:";
+    private static final java.util.regex.Pattern EMAIL_PATTERN =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     private final UserService userService;
     private final CaptchaService captchaService;
@@ -62,23 +65,26 @@ public class AuthController {
         if (request == null || !StringUtils.hasText(request.getAccount())) {
             throw new BusinessException("INVALID_PARAM", "接收账号不能为空");
         }
-        String limitKey = "limit:" + request.getAccount();
+        String account = request.getAccount().trim();
+        if ("sms".equals(request.getType()) || "phone".equals(request.getType())) {
+            throw new BusinessException("UNSUPPORTED", "暂未开启短信验证服务");
+        }
+        if (!"email".equals(request.getType())) {
+            throw new IllegalArgumentException("不支持的验证方式");
+        }
+        if (!EMAIL_PATTERN.matcher(account).matches()) {
+            throw new BusinessException("INVALID_EMAIL", "请输入有效的邮箱地址");
+        }
+
+        String limitKey = "limit:" + account;
         if (redisUtils.hasKey(limitKey)) {
             throw new BusinessException("BUSY", "请求过于频繁，请60秒后再试");
         }
 
         String title = "RESET_PASSWORD".equals(request.getKind()) ? "密码重置验证码" : "账号安全绑定验证码";
         String code = captchaService.generateCode();
-        captchaService.storeCode(request.getAccount(), code);
-
-        if ("email".equals(request.getType())) {
-            emailService.sendCaptchaEmail(request.getAccount(), code, title);
-        } else if ("sms".equals(request.getType())) {
-            throw new BusinessException("UNSUPPORTED", "暂未开启短信验证服务");
-        } else {
-            throw new IllegalArgumentException("不支持的验证方式");
-        }
-
+        emailService.sendCaptchaEmail(account, code, title);
+        captchaService.storeCode(account, code);
         redisUtils.set(limitKey, "1", 60, TimeUnit.SECONDS);
         return Result.success("验证码已成功发送");
     }
@@ -88,22 +94,27 @@ public class AuthController {
         if (request == null || !StringUtils.hasText(request.getAccount()) || !StringUtils.hasText(request.getCode())) {
             return Result.error("验证码和账号不能为空");
         }
-        String storedCode = (String) redisUtils.get(CAPTCHA_PREFIX + request.getAccount());
+        String account = request.getAccount().trim();
+        Object storedCode = redisUtils.get(CAPTCHA_PREFIX + account);
         if (storedCode == null) {
             return Result.error("验证码已过期");
         }
-        if (!captchaService.verifyCode(request.getAccount(), request.getCode())) {
+        if (!captchaService.verifyCode(account, request.getCode().trim())) {
             return Result.error("验证码错误");
         }
 
-        // 若该邮箱已绑定账号，签发一次性短期重置密码凭证（10分钟有效）
+        // 若该邮箱已绑定账号，签发一次性短期重置密码凭证；若未绑定，记录10分钟已核验凭据供邮箱绑定使用
         Map<String, Object> payload = new HashMap<>();
-        String boundChatNumber = userService.getChatNumberByEmail(request.getAccount());
+        String boundChatNumber = userService.getChatNumberByEmail(account);
         if (StringUtils.hasText(boundChatNumber)) {
             String resetToken = UUID.randomUUID().toString().replace("-", "");
             redisUtils.set(RESET_TOKEN_PREFIX + resetToken, boundChatNumber, 600, TimeUnit.SECONDS);
             payload.put("resetToken", resetToken);
             payload.put("chatNumber", boundChatNumber);
+        } else {
+            String bindToken = UUID.randomUUID().toString().replace("-", "");
+            redisUtils.set(BIND_VERIFIED_PREFIX + account, bindToken, 600, TimeUnit.SECONDS);
+            payload.put("bindToken", bindToken);
         }
         return Result.success(payload);
     }

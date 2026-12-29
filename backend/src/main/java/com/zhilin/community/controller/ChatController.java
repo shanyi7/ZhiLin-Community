@@ -1,7 +1,5 @@
 package com.zhilin.community.controller;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zhilin.community.pojo.database.ChatMessage;
 import com.zhilin.community.pojo.message.MessageRequest;
 import com.zhilin.community.service.ChatMessageService;
@@ -11,6 +9,7 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
+import org.springframework.util.StringUtils;
 
 import java.security.Principal;
 import java.time.Instant;
@@ -25,8 +24,6 @@ public class ChatController {
     private ChatMessageService chatService;
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
-    @Autowired
-    private ObjectMapper objectMapper;
 
     private static ChatMessage buildChatMessage(MessageRequest messageRequest, Integer authoritativeSenderId) {
         ChatMessage chatMessage = new ChatMessage();
@@ -44,39 +41,36 @@ public class ChatController {
 
     @MessageMapping("/sendMessage")
     public void handleMessage(@Payload MessageRequest messageRequest, Principal principal) {
-        if (messageRequest == null || messageRequest.getReceiverId() == null) {
+        if (principal == null || messageRequest == null || messageRequest.getReceiverId() == null) {
             return;
         }
-        // 防水平越权：STOMP 会话已通过 JWT 认证，强制取 Principal 作为发送者ID
-        Integer senderIdInt = principal != null
-                ? Integer.valueOf(principal.getName())
-                : messageRequest.getSenderId();
-        if (senderIdInt == null) {
+        if (!StringUtils.hasText(messageRequest.getContent())) {
+            return;
+        }
+        // 防水平越权：STOMP 会话已通过 JWT 认证，强制取 Principal 作为发送者ID，禁止未认证帧或给自己发消息
+        Integer senderIdInt = Integer.valueOf(principal.getName());
+        if (senderIdInt.equals(messageRequest.getReceiverId())) {
             return;
         }
 
         ChatMessage chatMessage = buildChatMessage(messageRequest, senderIdInt);
 
-        try {
-            Long curID = chatService.saveMessage(chatMessage);
-            chatMessage.setId(curID);
+        Long curID = chatService.saveMessage(chatMessage);
+        chatMessage.setId(curID);
 
-            Map<String, Object> ackData = new HashMap<>();
-            ackData.put("tempId", messageRequest.getTempId());
-            ackData.put("status", "delivered");
-            ackData.put("sessionId", chatMessage.getSessionId());
-            ackData.put("messageId", curID);
+        Map<String, Object> ackData = new HashMap<>();
+        ackData.put("tempId", messageRequest.getTempId());
+        ackData.put("status", "delivered");
+        ackData.put("sessionId", chatMessage.getSessionId());
+        ackData.put("messageId", curID);
 
-            String senderId = senderIdInt.toString();
-            String receiverId = messageRequest.getReceiverId().toString();
-            String content = objectMapper.writeValueAsString(ackData);
+        String senderId = senderIdInt.toString();
+        String receiverId = messageRequest.getReceiverId().toString();
 
-            messagingTemplate.convertAndSendToUser(senderId, "/queue/ack", content);
-            messagingTemplate.convertAndSendToUser(receiverId, "/queue/messages", chatMessage);
+        // 直接发送 Map 由 Jackson 统一序列化一次，避免 String 二次转义编码
+        messagingTemplate.convertAndSendToUser(senderId, "/queue/ack", ackData);
+        messagingTemplate.convertAndSendToUser(receiverId, "/queue/messages", chatMessage);
 
-            log.debug("[CHAT] 消息已转发: sender={}, receiver={}, msgId={}", senderId, receiverId, curID);
-        } catch (JsonProcessingException e) {
-            log.error("ACK 序列化失败", e);
-        }
+        log.debug("[CHAT] 消息已转发: sender={}, receiver={}, msgId={}", senderId, receiverId, curID);
     }
 }

@@ -16,38 +16,51 @@
 
             <!-- 动态装饰元素 -->
             <div class="decorations">
-                <div v-for="(item, index) in 8" :key="index" class="floating-dot" :style="dotStyle(index)"></div>
+                <div v-for="(style, index) in dotStyles" :key="index" class="floating-dot" :style="style"></div>
             </div>
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { GithubOutlined } from '@ant-design/icons-vue'
 
 const progress = ref(0)
+let interval = null
+
+const dotStyles = [
+    { animationDelay: '0s', left: '12%', top: '18%' },
+    { animationDelay: '0.25s', left: '26%', top: '76%' },
+    { animationDelay: '0.5s', left: '42%', top: '14%' },
+    { animationDelay: '0.75s', left: '61%', top: '82%' },
+    { animationDelay: '1.0s', left: '78%', top: '22%' },
+    { animationDelay: '1.25s', left: '88%', top: '64%' },
+    { animationDelay: '1.5s', left: '18%', top: '52%' },
+    { animationDelay: '1.75s', left: '70%', top: '44%' }
+]
 
 // 进度条动画
 onMounted(() => {
-    const interval = setInterval(() => {
+    interval = setInterval(() => {
         if (progress.value < 85) {
-            progress.value += Math.random() * 15
+            progress.value = Math.min(85, progress.value + Math.random() * 15)
         } else {
             clearInterval(interval)
+            interval = null
         }
     }, 300)
 })
 
+onBeforeUnmount(() => {
+    if (interval) {
+        clearInterval(interval)
+        interval = null
+    }
+})
+
 // 进度条文字格式化
 const progressFormat = (p) => `开发进度 ${Math.min(p, 85).toFixed(1)}%`
-
-// 动态点样式
-const dotStyle = (index) => ({
-    animationDelay: `${index * 0.2}s`,
-    left: `${Math.random() * 90 + 5}%`,
-    top: `${Math.random() * 80 + 10}%`
-})
 </script>
 
 <style scoped>

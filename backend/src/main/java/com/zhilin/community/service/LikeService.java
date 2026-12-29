@@ -1,5 +1,6 @@
 package com.zhilin.community.service;
 
+import com.zhilin.community.exception.BusinessException;
 import com.zhilin.community.mapper.CommentsMapper;
 import com.zhilin.community.mapper.LikesMapper;
 import com.zhilin.community.mapper.PostMapper;
@@ -28,10 +29,14 @@ public class LikeService {
     @Transactional
     public LikeResponse toggleLike(Integer userId, String targetType, Integer targetId, String action) {
         if ("like".equals(action)) {
+            Integer authorId = resolveAuthorId(targetType, targetId);
+            if (authorId == null) {
+                throw new BusinessException("TARGET_NOT_FOUND", "点赞目标不存在或已被删除");
+            }
             int inserted = likesMapper.insertLikes(new Likes(userId, targetType, targetId, Instant.now()));
             if (inserted > 0) {
                 updateLikeCount(targetType, targetId, 1);
-                sendLikeNotification(targetType, targetId, userId);
+                sendLikeNotification(targetType, targetId, userId, authorId);
             }
             int likeCount = likesMapper.countLikes(targetType, targetId);
             return new LikeResponse(true, likeCount);
@@ -55,8 +60,7 @@ public class LikeService {
         }
     }
 
-    private void sendLikeNotification(String targetType, Integer targetId, Integer triggerUserId) {
-        Integer authorId = resolveAuthorId(targetType, targetId);
+    private void sendLikeNotification(String targetType, Integer targetId, Integer triggerUserId, Integer authorId) {
         if (authorId == null || authorId.equals(triggerUserId)) {
             return;
         }
@@ -87,6 +91,9 @@ public class LikeService {
     public void toggleStar(Integer userId, Integer postId, String action) {
         // 数据库 stars 表已有 after_star_insert / after_star_delete 触发器自动同步 posts.stars
         if ("star".equals(action)) {
+            if (postMapper.selectPostById(postId) == null) {
+                throw new BusinessException("POST_NOT_FOUND", "帖子不存在或已被删除");
+            }
             likesMapper.insertStars(new Star(userId, postId, Instant.now()));
         } else {
             likesMapper.deleteStars(userId, postId);

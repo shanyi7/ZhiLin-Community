@@ -11,15 +11,9 @@ public interface FollowService {
      * @param userId 用户ID
      * @return 返回查询结果
      */
-    List<FollowingData> getFollowingData(int userId);
+    List<FollowingData> getFollowingData(int userId, int viewerId);
 
-    /**
-     * 获取用户的粉丝列表信息
-     *
-     * @param userId 用户ID
-     * @return 返回查询结果
-     */
-    List<FollowingData> getFansData(int userId);
+    List<FollowingData> getFansData(int userId, int viewerId);
 
 
     /**

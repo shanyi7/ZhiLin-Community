@@ -5,6 +5,7 @@ import com.zhilin.community.exception.BusinessException;
 import com.zhilin.community.pojo.database.Information;
 import com.zhilin.community.pojo.database.User;
 import com.zhilin.community.pojo.register.RegisterForm;
+import com.zhilin.community.utils.PresetAssets;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -70,7 +71,9 @@ public class RegistrationService {
                 ? form.getNickname().trim()
                 : "知趣新友-" + tail;
         info.setNickname(nickname);
-        info.setAvatarUrl("/default_avatar.png");
+        // 新注册用户从内置 8 款知趣青年插画头像库随机分配，告别千篇一律
+        info.setAvatarUrl(PresetAssets.pickRandomAvatarUrl());
+        info.setCoverUrl(null);
         info.setPhoneNumber(form.getPhoneNumber());
         info.setEmail(form.getEmail());
         info.setGender("unknown");

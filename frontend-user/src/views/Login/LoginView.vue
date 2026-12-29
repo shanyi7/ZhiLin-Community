@@ -97,9 +97,10 @@ const rules = reactive({
   ]
 })
 
-const captchaUrl = ref(`/api/captcha?_t=${Date.now()}`)
+const apiPrefix = process.env.VUE_APP_API_PREFIX || '/api'
+const captchaUrl = ref(`${apiPrefix}/captcha?_t=${Date.now()}`)
 const refreshCaptcha = () => {
-  captchaUrl.value = `/api/captcha?_t=${Date.now()}`
+  captchaUrl.value = `${apiPrefix}/captcha?_t=${Date.now()}`
   loginForm.captcha = ''
 }
 

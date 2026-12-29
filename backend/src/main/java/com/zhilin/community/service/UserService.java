@@ -124,6 +124,8 @@ public interface UserService {
      */
     boolean updateAvatarUrl(String avatarUrl, String chatNumber);
 
+    boolean updateCoverUrl(String coverUrl, String chatNumber);
+
     /**
      * 更新关联信息
      *

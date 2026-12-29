@@ -47,6 +47,7 @@ import ChatWindow from '@/components/chat/ChatWindow.vue'
 import NewChatDialog from '@/components/chat/NewChatDialog.vue'
 import { useChatSocket } from '@/composables/useChatSocket'
 import { useUserStore } from '@/stores/user'
+import { useNotifyStore } from '@/stores/notify'
 import {
   getSessions,
   createSession,
@@ -59,6 +60,7 @@ import { checkUserAccount } from '@/api/user'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const notifyStore = useNotifyStore()
 
 const currentUserId = computed(() => userStore.userInfo.userId)
 const chatWindowRef = ref(null)
@@ -74,7 +76,6 @@ const loading = ref(false)
 const messagesLoading = ref(false)
 const loadingMore = ref(false)
 const sending = ref(false)
-const hasMore = ref(false)
 const isFullscreen = ref(false)
 const showNewChatDialog = ref(false)
 const creatingChat = ref(false)
@@ -132,16 +133,31 @@ const { connect, publishMessage } = useChatSocket({
     const session = sessions.value.find(
       (s) => s.contactId === msg.senderId || s.contactId === msg.receiverId
     )
-    if (!session) return
+    if (!session) {
+      // 新联系人首次发来私信时刷新会话列表并同步红点
+      loadConversations()
+      notifyStore.fetchUnreadCounts()
+      return
+    }
     session.lastMessage = formatPreview(normalized.content, normalized.messageType)
     session.lastActiveTime = normalized.timestamp
+    const idx = sessions.value.findIndex((s) => String(s.id) === String(session.id))
+    if (idx > 0) {
+      const [moved] = sessions.value.splice(idx, 1)
+      sessions.value.unshift(moved)
+    }
     if (String(session.id) === String(activeSessionId.value)) {
       session.messages = session.messages || []
       session.messages.push({ ...normalized, status: 'delivered' })
       markRead(session)
       nextTick(() => chatWindowRef.value?.scrollToBottom(true))
     } else {
+      if (session.messagesLoaded) {
+        session.messages = session.messages || []
+        session.messages.push({ ...normalized, status: 'delivered' })
+      }
       session.unreadCount = (session.unreadCount || 0) + 1
+      notifyStore.fetchUnreadCounts()
     }
   },
   onPresence: (payload) => {
@@ -187,20 +203,27 @@ const markRead = async (session) => {
   try {
     await markMessagesRead(session.contactId)
     session.unreadCount = 0
+    notifyStore.fetchUnreadCounts()
   } catch {
     // ignore
   }
 }
 
 const loadMessages = async (session) => {
-  if (!session || session.messagesLoaded) return
+  if (!session) return
+  if (session.messagesLoaded) {
+    if (session.unreadCount > 0) {
+      await markRead(session)
+    }
+    return
+  }
   try {
     messagesLoading.value = true
-    const res = await getMessageHistory({ contactId: session.contactId })
-    const raw = res?.data?.content || (Array.isArray(res?.data) ? res.data : Object.values(res?.data || {}))
+    const res = await getMessageHistory({ contactId: session.contactId, size: pageSize })
+    const raw = Array.isArray(res?.data) ? res.data : (res?.data?.content || [])
     session.messages = [...raw].reverse()
     session.messagesLoaded = true
-    hasMore.value = res?.data?.last === false
+    session.hasMore = raw.length >= pageSize
     await markRead(session)
   } finally {
     messagesLoading.value = false
@@ -236,6 +259,9 @@ const createNewChat = async (account) => {
     if (userRes?.code !== 1 || !userRes.data) {
       return ElMessage.error(userRes?.msg || '用户不存在')
     }
+    if (userRes.data.userId === currentUserId.value) {
+      return ElMessage.warning('不能给自己发送私信')
+    }
     const existing = sessions.value.find((s) => s.contactId === userRes.data.userId)
     if (existing) {
       await ElMessageBox.confirm(`已存在与 ${userRes.data.nickname} 的对话，是否直接打开？`, '提示', {
@@ -248,6 +274,9 @@ const createNewChat = async (account) => {
       return
     }
     const sessionRes = await createSession(userRes.data.userId)
+    if (sessionRes?.code !== 1 || !sessionRes.data) {
+      return ElMessage.error(sessionRes?.msg || '创建对话失败')
+    }
     const newSession = {
       id: sessionRes.data,
       contactId: userRes.data.userId,
@@ -258,7 +287,8 @@ const createNewChat = async (account) => {
       lastActiveTime: new Date().toISOString(),
       unreadCount: 0,
       messages: [],
-      messagesLoaded: true
+      messagesLoaded: true,
+      hasMore: false
     }
     sessions.value.unshift(newSession)
     showNewChatDialog.value = false
@@ -289,26 +319,42 @@ const removeImage = (idx) => {
 const sendMessage = async () => {
   if (sending.value || !activeSession.value) return
   const text = newMessage.value.trim()
-  const hasImage = pendingImages.value.length > 0
-  if (!text && !hasImage) return
+  const imagesToSend = [...pendingImages.value]
+  if (!text && imagesToSend.length === 0) return
 
-  const tempId = String(Date.now())
-  const messageType = hasImage ? 'IMAGE' : 'TEXT'
-  const payload = {
-    tempId,
-    messageType,
-    content: hasImage ? pendingImages.value[0] : text,
-    senderId: currentUserId.value,
-    receiverId: activeSession.value.contactId,
-    timestamp: new Date().toISOString(),
-    status: 'sending'
+  const queue = []
+  imagesToSend.forEach((imgUrl, i) => {
+    queue.push({
+      tempId: `${Date.now()}_img_${i}`,
+      messageType: 'IMAGE',
+      content: imgUrl
+    })
+  })
+  if (text) {
+    queue.push({
+      tempId: `${Date.now()}_txt`,
+      messageType: 'TEXT',
+      content: text
+    })
   }
 
   try {
     sending.value = true
-    activeSession.value.messages.push({ ...payload })
-    activeSession.value.lastMessage = formatPreview(payload.content, messageType)
-    activeSession.value.lastActiveTime = payload.timestamp
+    for (const item of queue) {
+      const payload = {
+        tempId: item.tempId,
+        messageType: item.messageType,
+        content: item.content,
+        senderId: currentUserId.value,
+        receiverId: activeSession.value.contactId,
+        timestamp: new Date().toISOString(),
+        status: 'sending'
+      }
+      activeSession.value.messages.push({ ...payload })
+      activeSession.value.lastMessage = formatPreview(payload.content, payload.messageType)
+      activeSession.value.lastActiveTime = payload.timestamp
+      publishMessage(payload)
+    }
 
     const idx = sessions.value.findIndex((s) => s.id === activeSession.value.id)
     if (idx > 0) {
@@ -316,13 +362,14 @@ const sendMessage = async () => {
       sessions.value.unshift(moved)
     }
 
-    publishMessage(payload)
     newMessage.value = ''
     pendingImages.value = []
     nextTick(() => chatWindowRef.value?.scrollToBottom(true))
   } catch (error) {
-    const failed = activeSession.value.messages.find((m) => m.tempId === tempId)
-    if (failed) failed.status = 'failed'
+    queue.forEach((item) => {
+      const failed = activeSession.value.messages.find((m) => m.tempId === item.tempId)
+      if (failed && failed.status === 'sending') failed.status = 'failed'
+    })
     ElMessage.error(error?.message || '消息发送失败')
   } finally {
     sending.value = false
@@ -331,26 +378,28 @@ const sendMessage = async () => {
 
 const handleScroll = async (e) => {
   const container = e.target
-  if (container.scrollTop > 80 || !hasMore.value || loadingMore.value || !activeSession.value) return
+  const current = activeSession.value
+  if (container.scrollTop > 80 || !current?.hasMore || loadingMore.value) return
   try {
     loadingMore.value = true
-    const oldest = activeSession.value.messages[0]
+    const oldest = current.messages[0]
     const beforeTime = oldest?.timestamp || new Date().toISOString()
     const res = await getMessageHistory({
-      contactId: activeSession.value.contactId,
+      contactId: current.contactId,
       beforeTime,
       size: pageSize
     })
     const older = Array.isArray(res?.data) ? res.data : []
     if (older.length > 0) {
       const prevHeight = container.scrollHeight
-      activeSession.value.messages.unshift(...older)
-      hasMore.value = older.length === pageSize
+      // 后端按时间倒序返回，需反转为升序后再插入顶部
+      current.messages.unshift(...[...older].reverse())
+      current.hasMore = older.length >= pageSize
       nextTick(() => {
         container.scrollTop = container.scrollHeight - prevHeight
       })
     } else {
-      hasMore.value = false
+      current.hasMore = false
     }
   } finally {
     loadingMore.value = false

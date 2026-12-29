@@ -25,7 +25,9 @@
       <el-table-column prop="nickname" label="昵称" width="130" align="center" show-overflow-tooltip />
       <el-table-column label="头像" width="80" align="center">
         <template #default="{ row }">
-          <el-avatar :size="38" :src="row.avatarUrl || defaultAvatar" />
+          <el-avatar :size="38" :src="row.avatarUrl || defaultAvatar" @error="() => false">
+            <img :src="defaultAvatar" alt="头像" />
+          </el-avatar>
         </template>
       </el-table-column>
       <el-table-column prop="gender" label="性别" width="75" align="center">
@@ -85,8 +87,15 @@
             :show-file-list="false"
             :before-upload="beforeAvatarUpload"
             :on-success="handleAvatarSuccess"
+            :on-error="handleAvatarError"
           >
-            <img v-if="editForm.avatarUrl" :src="editForm.avatarUrl" class="avatar" alt="avatar" />
+            <img
+              v-if="editForm.avatarUrl"
+              :src="editForm.avatarUrl"
+              class="avatar"
+              alt="avatar"
+              @error="(e) => (e.target.src = defaultAvatar)"
+            />
             <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
             <template #tip>
               <div class="el-upload__tip">支持 JPG/PNG/GIF/WEBP 格式，大小不超过 5MB</div>
@@ -131,6 +140,7 @@
 <script setup>
 import { reactive, ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
 import { getUserInfos, updateUserInfo, deleteAccount } from '@/api/admin'
 
 const defaultAvatar = require('@/assets/image/source/default.jpg')
@@ -198,8 +208,10 @@ const fetchUsers = async () => {
     } else {
       ElMessage.error(res.msg || '获取用户资料失败')
     }
-  } catch {
-    ElMessage.error('获取用户资料失败')
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('获取用户资料失败')
+    }
   } finally {
     loading.value = false
   }
@@ -218,6 +230,7 @@ const handleReset = () => {
 
 const handleSizeChange = (newSize) => {
   pagination.pageSize = newSize
+  pagination.currentPage = 1
   fetchUsers()
 }
 
@@ -262,6 +275,10 @@ const handleAvatarSuccess = (res) => {
   } else {
     ElMessage.error(res.msg || '头像上传失败')
   }
+}
+
+const handleAvatarError = () => {
+  ElMessage.error('头像上传失败，请检查网络或文件格式后重试')
 }
 
 const submitEditForm = async () => {
@@ -312,7 +329,7 @@ const deleteRow = async (row) => {
       ElMessage.error(res.msg || '删除失败')
     }
   } catch (err) {
-    if (err !== 'cancel' && err !== 'close') {
+    if (err !== 'cancel' && err !== 'close' && !err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
       ElMessage.error('删除失败')
     }
   }

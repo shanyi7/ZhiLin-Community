@@ -114,7 +114,7 @@
             resize="none"
             placeholder="输入私信内容，Enter 发送 / Shift+Enter 换行..."
             @update:model-value="$emit('update:draft', $event)"
-            @keydown.enter.exact.prevent="$emit('send')"
+            @keydown.enter.exact="handleEnterSend"
           />
           <el-button
             type="primary"
@@ -175,6 +175,13 @@ const emojis = [
   '👍', '👏', '🤝', '💪', '🎉', '✨', '❤️', '🔥',
   '☕', '🌿', '🌞', '📷', '📚', '🏠', '✅', '🙏'
 ]
+
+const handleEnterSend = (event) => {
+  // 中文输入法组合选词阶段按回车不误发送
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  emit('send')
+}
 
 const pickEmoji = (emoji) => {
   emit('update:draft', `${props.draft || ''}${emoji}`)

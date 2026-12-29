@@ -88,7 +88,7 @@ const validatePhone = async (_rule, value, callback) => {
   if (!phoneRegex.test(value)) return callback(new Error('请输入有效的 11 位手机号'))
   try {
     const res = await checkPhone(value)
-    if (res.msg === '手机号已被注册') return callback(new Error('该手机号已被注册'))
+    if (res.code !== 1) return callback(new Error(res.msg || '该手机号已被注册'))
     callback()
   } catch {
     callback(new Error('验证服务暂不可用'))
@@ -96,10 +96,12 @@ const validatePhone = async (_rule, value, callback) => {
 }
 
 const validateEmail = async (_rule, value, callback) => {
+  const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
   if (!value) return callback(new Error('请输入邮箱'))
+  if (!emailRegex.test(value.trim())) return callback(new Error('请输入正确的邮箱格式'))
   try {
-    const res = await checkEmail(value)
-    if (res.msg === '邮箱已被注册') return callback(new Error('该邮箱已被注册'))
+    const res = await checkEmail(value.trim())
+    if (res.code !== 1) return callback(new Error(res.msg || '该邮箱已被注册'))
     callback()
   } catch {
     callback(new Error('验证服务暂不可用'))
@@ -149,19 +151,24 @@ const submitForm = async () => {
     })
     if (res.code === 1) {
       const chatNumber = res.data?.chatNumber || ''
-      if (chatNumber) {
-        await ElMessageBox.alert(
-          `您的专属社区账号为：${chatNumber}（也可使用手机号或邮箱登录），请妥善保存以便找回密码。`,
-          '账号创建成功',
-          { confirmButtonText: '去登录', type: 'success' }
-        )
-      } else {
-        ElMessage.success('注册成功，请登录')
+      try {
+        if (chatNumber) {
+          await ElMessageBox.alert(
+            `您的专属社区账号为：${chatNumber}（也可使用手机号或邮箱登录），请妥善保存以便找回密码。`,
+            '账号创建成功',
+            { confirmButtonText: '去登录', type: 'success' }
+          )
+        } else {
+          ElMessage.success('注册成功，请登录')
+        }
+      } catch {
+        // 用户按 Esc 或点击右上角关闭后依然跳转登录页
+      } finally {
+        router.push({
+          path: '/user/login',
+          query: { account: registerForm.phone_number }
+        })
       }
-      router.push({
-        path: '/user/login',
-        query: { account: registerForm.phone_number }
-      })
     } else {
       ElMessage.error(res.msg || '注册失败')
     }

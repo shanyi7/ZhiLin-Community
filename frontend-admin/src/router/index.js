@@ -87,6 +87,7 @@ const routes = [
       },
       {
         path: "/report", // 数据统计页面
+        redirect: "/report/data/posts",
         meta: { title: "系统基础数据管理", requiresAuth: true },
         children: [
           {
@@ -125,6 +126,13 @@ const routes = [
       },
     ],
   },
+  {
+    path: "/:pathMatch(.*)*",
+    redirect: () =>
+      localStorage.getItem("isLoggedIn") === "true" && Boolean(localStorage.getItem("token"))
+        ? "/dashboard"
+        : "/system/login",
+  },
 ];
 
 const router = createRouter({
@@ -141,7 +149,13 @@ router.beforeEach((to, from, next) => {
   }
   const publicPages = ["/system/login"]; // 公共页面路径
   const authRequired = to.matched.some((record) => record.meta?.requiresAuth);
-  const loggedIn = localStorage.getItem("isLoggedIn") === "true";
+  const loggedIn =
+    localStorage.getItem("isLoggedIn") === "true" && Boolean(localStorage.getItem("token"));
+
+  if (to.path === "/system/login" && loggedIn) {
+    next("/dashboard");
+    return;
+  }
 
   if (!publicPages.includes(to.path) && authRequired && !loggedIn) {
     ElMessage({

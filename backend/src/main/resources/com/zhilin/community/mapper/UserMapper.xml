@@ -21,9 +21,9 @@
     </insert>
 
     <insert id="addRelateInfo" parameterType="Information" useGeneratedKeys="true" keyProperty="infoId">
-        INSERT INTO information(nickname, avatar_url, gender, briefing,
+        INSERT INTO information(nickname, avatar_url, cover_url, gender, briefing,
         following, followers, points, likes, birthday, phone_number, wechat_id, email, district, community, address, user_id)
-        VALUES(#{nickname}, #{avatarUrl}, #{gender}, #{briefing}, #{following},
+        VALUES(#{nickname}, #{avatarUrl}, #{coverUrl}, #{gender}, #{briefing}, #{following},
         #{followers}, #{points}, #{likes}, #{birthday}, #{phoneNumber}, #{wechatId}, #{email}, #{district}, #{community}, #{address}, #{userId.userId})
     </insert>
 
@@ -31,8 +31,11 @@
         UPDATE information info
         JOIN users ON info.user_id = users.user_id
         SET nickname = #{nickname},
-            avatar_url = #{avatarUrl},
-            gender = #{gender},
+            avatar_url = COALESCE(NULLIF(#{avatarUrl}, ''), avatar_url),
+            <if test="coverUrl != null">
+                cover_url = NULLIF(#{coverUrl}, ''),
+            </if>
+            gender = COALESCE(NULLIF(#{gender}, ''), gender),
             briefing = #{briefing},
             birthday = #{birthday},
             district = #{district},
@@ -66,8 +69,11 @@
             <if test="status != null and status != ''">
                 AND status = #{status}
             </if>
-            <if test="startTime != null and endTime != null">
-                AND register_date BETWEEN #{startTime} AND #{endTime}
+            <if test="startTime != null">
+                AND register_date &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND register_date &lt; #{endTime}
             </if>
         </where>
         ORDER BY user_id ASC

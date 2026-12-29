@@ -141,8 +141,10 @@ const fetchAnnouncements = async () => {
       }))
       pagination.total = res.data.total
     }
-  } catch {
-    ElMessage.error('获取公告列表失败')
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('获取公告列表失败')
+    }
   } finally {
     loading.value = false
   }
@@ -220,7 +222,7 @@ const deleteRow = async (row) => {
       ElMessage.error(res.msg || '删除失败')
     }
   } catch (err) {
-    if (err !== 'cancel' && err !== 'close') {
+    if (err !== 'cancel' && err !== 'close' && !err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
       ElMessage.error('删除失败')
     }
   }
@@ -233,6 +235,7 @@ const formatDateTime = (timestamp) => {
 
 const handleSizeChange = (newSize) => {
   pagination.pageSize = newSize
+  pagination.currentPage = 1
   fetchAnnouncements()
 }
 

@@ -117,7 +117,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import BrandMark from '@/components/BrandMark.vue'
@@ -143,9 +143,22 @@ import defaultAvatar from '@/assets/image/source/default.jpg'
 const router = useRouter()
 const route = useRoute()
 const authStore = useAdminAuthStore()
-const isCollapse = ref(false)
+const isCollapse = ref(typeof window !== 'undefined' ? window.innerWidth < 992 : false)
 
-onMounted(() => authStore.syncProfile())
+const handleViewportResize = () => {
+  if (window.innerWidth < 992 && !isCollapse.value) {
+    isCollapse.value = true
+  }
+}
+
+onMounted(() => {
+  authStore.syncProfile()
+  window.addEventListener('resize', handleViewportResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleViewportResize)
+})
 
 const breadcrumbItems = computed(() => {
   const matched = route.matched

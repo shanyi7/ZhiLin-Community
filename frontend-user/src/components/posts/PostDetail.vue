@@ -89,6 +89,7 @@
         <CommentSection
           :post="post"
           :current-user="currentUser"
+          :show-input="userStore.isLoggedIn"
           @submit-comment="submitComment"
           @toggle-comment-like="handleCommentLike"
           @load-replies="loadReplies"
@@ -97,19 +98,27 @@
           @report="handleReport"
         />
       </section>
+
+      <div v-else-if="!isLoading && notFound" class="detail-empty-card">
+        <el-empty description="动态不存在或已被删除">
+          <el-button type="primary" @click="router.push(userStore.isLoggedIn ? '/hub/initial/hot' : '/user/welcome')">
+            返回社区广场
+          </el-button>
+        </el-empty>
+      </div>
     </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Compass, LogIn, UserPlus } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
 import BrandMark from '@/components/common/BrandMark.vue'
-import CommentSection from './CommentSection.vue'
 import PostActions from './PostActions.vue'
+import CommentSection from './CommentSection.vue'
 import { formatTime } from '@/utils/helpers'
 import { useUserStore } from '@/stores/user'
 import {
@@ -130,8 +139,9 @@ const userStore = useUserStore()
 
 const post = ref({ images: [], commentsList: [] })
 const isLoading = ref(false)
+const notFound = ref(false)
 const commentsRef = ref(null)
-const postId = Number(route.params.id)
+const postId = computed(() => Number(route.params.id))
 
 const currentUser = computed(() => ({
   id: userStore.userInfo.userId,
@@ -163,13 +173,24 @@ const imageGridClass = (count) => {
 }
 
 const fetchPostDetail = async () => {
+  if (!postId.value) {
+    post.value = { images: [], commentsList: [] }
+    notFound.value = true
+    return
+  }
   try {
     isLoading.value = true
-    const { data } = await getPostDetail(postId)
-    if (data) {
-      post.value = { ...formatPost(data), kind: 'post' }
+    notFound.value = false
+    const res = await getPostDetail(postId.value)
+    if (res?.code === 1 && res.data) {
+      post.value = { ...formatPost(res.data), kind: 'post' }
+    } else {
+      post.value = { images: [], commentsList: [] }
+      notFound.value = true
     }
   } catch (err) {
+    post.value = { images: [], commentsList: [] }
+    notFound.value = true
     handleError(err, '加载动态失败')
   } finally {
     isLoading.value = false
@@ -177,22 +198,24 @@ const fetchPostDetail = async () => {
 }
 
 const fetchComments = async () => {
-  if (!post.value || post.value.loadingComments) return
+  if (!post.value?.id || post.value.loadingComments) return
   try {
     post.value.loadingComments = true
-    const { data } = await getComments({ postId, page: 1, pageSize: 20 })
+    const { data } = await getComments({ postId: postId.value, page: 1, pageSize: 20 })
     post.value.commentsList = (data?.list || []).map((comment) => ({
       ...comment,
       kind: 'comment',
       id: comment.commentId,
       author: comment.nickname,
       userId: comment.userId,
+      chatNumber: comment.chatNumber,
+      briefing: comment.briefing,
       avatar: comment.avatarUrl || defaultAvatar,
       followCount: comment.following,
       fansCount: comment.followers,
-      followed: comment.isFollowing,
+      followed: !!comment.isFollowing,
       time: new Date(comment.releaseDate).getTime(),
-      liked: comment.liked,
+      liked: !!comment.liked,
       replyCount: comment.replies,
       replies: []
     }))
@@ -209,36 +232,44 @@ const loadReplies = async (_postId, commentId) => {
   try {
     const { data } = await getReplies({ commentId, page: 1, pageSize: 20 })
     const list = data?.list || []
-    const replyMap = new Map([...comment.replies, ...list].map((r) => [r.replyId, r]))
+    const replyMap = new Map(list.map((r) => [Number(r.replyId), r]))
     comment.replies = list.map((reply) => {
+      const parentIdNum = reply.parentReplyId ? Number(reply.parentReplyId) : null
       let parentReply = null
-      if (reply.parentReplyId) {
-        const original = replyMap.get(reply.parentReplyId)
+      if (parentIdNum) {
+        const original = replyMap.get(parentIdNum)
         if (original) {
           parentReply = {
             author: original.nickname,
             userId: original.userId,
+            chatNumber: original.chatNumber,
+            briefing: original.briefing,
             avatar: original.avatarUrl || defaultAvatar,
             followCount: original.following,
-            fansCount: original.followers
+            fansCount: original.followers,
+            followed: !!original.isFollowing
           }
         }
       }
       return {
         kind: 'reply',
-        id: reply.replyId,
+        id: Number(reply.replyId),
+        commentId,
         author: reply.nickname,
         userId: reply.userId,
+        chatNumber: reply.chatNumber,
+        briefing: reply.briefing,
         avatar: reply.avatarUrl || defaultAvatar,
         content: reply.content,
         followCount: reply.following,
         fansCount: reply.followers,
+        followed: !!reply.isFollowing,
         time: new Date(reply.releaseDate).getTime(),
-        parentId: reply.parentReplyId,
+        parentId: parentIdNum,
         parentReply,
-        hasParentReply: !!reply.parentReplyId,
+        hasParentReply: Boolean(parentIdNum),
         likes: reply.likes,
-        liked: reply.liked,
+        liked: !!reply.liked,
         replyTo: parentReply?.author || null
       }
     })
@@ -284,7 +315,7 @@ const focusComment = () => {
 const submitComment = async ({ content }) => {
   if (!userStore.isLoggedIn) return goLoginForAction('发表评论')
   try {
-    await addComment({ postId, content })
+    await addComment({ postId: postId.value, content })
     await fetchComments()
     post.value.comments = (post.value.comments || 0) + 1
   } catch (err) {
@@ -292,14 +323,16 @@ const submitComment = async ({ content }) => {
   }
 }
 
-const submitReply = async ({ commentId, content }) => {
+const submitReply = async ({ commentId, parentRelyId, content }) => {
   if (!userStore.isLoggedIn) return goLoginForAction('回复评论')
   try {
-    await addReply({ postId, commentId, content })
+    const payload = { postId: postId.value, commentId, content }
+    if (parentRelyId) payload.parentRelyId = parentRelyId
+    await addReply(payload)
     const comment = post.value.commentsList.find((c) => c.id === commentId)
     if (comment) {
       comment.repliesLoaded = false
-      await loadReplies(postId, commentId)
+      await loadReplies(postId.value, commentId)
       comment.replyCount = (comment.replyCount || 0) + 1
     }
   } catch (err) {
@@ -307,15 +340,28 @@ const submitReply = async ({ commentId, content }) => {
   }
 }
 
-const handleCommentLike = async ({ commentId }) => {
+const findComment = (comments, targetId, targetKind) => {
+  for (const comment of comments || []) {
+    if (String(comment.id) === String(targetId) && (!targetKind || comment.kind === targetKind)) {
+      return comment
+    }
+    if (comment.replies?.length) {
+      const found = findComment(comment.replies, targetId, targetKind)
+      if (found) return found
+    }
+  }
+  return null
+}
+
+const handleCommentLike = async ({ commentId, kind }) => {
   if (!userStore.isLoggedIn) return goLoginForAction('点赞评论')
   try {
-    const comment = post.value.commentsList.find((c) => c.id === commentId)
-    if (!comment) return
-    const action = comment.liked ? 'unlike' : 'like'
-    const { data } = await toggleLike({ targetType: 'comment', targetId: commentId, action })
-    comment.liked = data.newStatus
-    comment.likes = data.likeCount
+    const target = findComment(post.value.commentsList, commentId, kind)
+    if (!target) return
+    const action = target.liked ? 'unlike' : 'like'
+    const { data } = await toggleLike({ targetType: target.kind || 'comment', targetId: Number(commentId), action })
+    target.liked = data.newStatus
+    target.likes = data.likeCount
   } catch (err) {
     handleError(err, '点赞操作失败')
   }
@@ -324,24 +370,35 @@ const handleCommentLike = async ({ commentId }) => {
 const handleToggleReply = async (_postId, commentId) => {
   const comment = post.value.commentsList.find((c) => c.id === commentId)
   if (comment && !comment.repliesLoaded && !comment.loadingReplies) {
-    await loadReplies(postId, commentId)
+    await loadReplies(postId.value, commentId)
   }
 }
 
 const handleReport = () => {
   if (!userStore.isLoggedIn) return goLoginForAction('举报')
-  ElMessage.success('已收到您的反馈，管理员会尽快核查')
+  ElMessage.info('已记录您的反馈，举报工单流转功能将在后续版本开放')
 }
 
 const handleError = (err, defaultMsg) => {
+  if (err?.isAxiosError || err?.message === 'NOT_LOGIN') return
   const msg = err?.response?.data?.msg || err?.message
   ElMessage.error(msg ? `${defaultMsg}: ${msg}` : defaultMsg)
 }
 
+const loadAll = async () => {
+  await fetchPostDetail()
+  if (post.value?.id) {
+    await fetchComments()
+  }
+}
+
+watch(postId, () => {
+  loadAll()
+})
+
 onMounted(async () => {
   userStore.initFromLocalStorage()
-  await fetchPostDetail()
-  await fetchComments()
+  await loadAll()
 })
 </script>
 
@@ -479,7 +536,8 @@ onMounted(async () => {
 }
 
 .detail-card,
-.comments-card {
+.comments-card,
+.detail-empty-card {
   background: var(--zl-bg-surface);
   border: 1px solid var(--zl-border);
   border-radius: 10px;

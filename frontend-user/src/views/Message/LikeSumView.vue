@@ -20,7 +20,7 @@
         <!-- 点赞列表 -->
         <div class="like-list">
             <template v-if="filteredLikes.length > 0">
-                <div v-for="like in filteredLikes" :key="like.id" class="like-item">
+                <div v-for="like in filteredLikes" :key="like.id" class="like-item" @click="openLikedTarget(like)">
                     <el-avatar :src="like.avatar" :size="40" />
                     <div class="like-content">
                         <div class="like-header">
@@ -51,21 +51,25 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, reactive } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 import { Loading } from '@element-plus/icons-vue'
 import axios from '@/services/axios'
+import { useUserStore } from '@/stores/user'
+
+const router = useRouter()
+const userStore = useUserStore()
 
 // 响应式状态
 const loading = ref(true)
 const activeCategory = ref('all')
 const likes = ref([])
-const currentUserId = ref(JSON.parse(localStorage.getItem('userInfo')).userId)
+const currentUserId = computed(() => userStore.userInfo.userId)
 
 // 筛选配置
 const categories = ref([
     { value: 'all', label: '全部' },
     { value: 'post', label: '帖子' },
-    { value: 'comment', label: '评论' },
+    { value: 'comment', label: '评论' }
 ])
 
 // 类型映射
@@ -77,7 +81,8 @@ const pagination = reactive({
     currentPage: 1,
     pageSize: 5,
     total: 0
-});
+})
+
 // 获取点赞数据
 const fetchLikes = async () => {
     try {
@@ -87,14 +92,14 @@ const fetchLikes = async () => {
                 userId: currentUserId.value,
                 type: activeCategory.value,
                 pageNum: pagination.currentPage,
-                pageSize: pagination.pageSize,
+                pageSize: pagination.pageSize
             }
         })
 
-        likes.value = data.list.map(mapApiData)
-        pagination.total = data.total
-    } catch (error) {
-        handleApiError(error, '获取点赞消息失败')
+        likes.value = (data?.list || []).map(mapApiData)
+        pagination.total = data?.total || 0
+    } catch {
+        // 全局拦截器已统一提示
     } finally {
         loading.value = false
     }
@@ -103,28 +108,31 @@ const fetchLikes = async () => {
 // API数据转换
 const mapApiData = (item) => ({
     id: item.notificationId,
-    author: item.nickname,
+    author: item.nickname || '社区用户',
     avatar: item.avatarUrl || defaultAvatar,
-    category: item.targetType === 'reply' ? 'comment' : item.targetType, // post/comment
-    content: item.sourceContent,
+    category: item.targetType === 'reply' ? 'comment' : item.targetType,
+    targetType: item.targetType,
+    targetId: item.targetId,
+    content: item.sourceContent || '原内容已删除',
     time: new Date(item.createTime),
-    previewImg: item.images[0],
+    previewImg: Array.isArray(item.images) ? item.images[0] : ''
 })
 
-// 新增分页事件处理
+const openLikedTarget = (like) => {
+    if (like.targetType === 'post' && like.targetId) {
+        router.push(`/post/${like.targetId}`)
+    }
+}
+
 const handleCurrentChange = (newPage) => {
-    pagination.currentPage = newPage;
+    pagination.currentPage = newPage
     fetchLikes()
 }
 
 const handleSizeChange = (newSize) => {
-    pagination.pageSize = newSize;
-    pagination.currentPage = 1  // 切换每页大小后回到第一页
+    pagination.pageSize = newSize
+    pagination.currentPage = 1
     fetchLikes()
-}// 错误处理
-const handleApiError = (error, defaultMsg) => {
-    const msg = error.response?.data?.message || defaultMsg
-    ElMessage.error(msg)
 }
 
 // 筛选计算属性
@@ -177,8 +185,11 @@ const formatTime = (timestamp) => {
     return `${date.getMonth() + 1}月${date.getDate()}日${isCurrentYear ? '' : ` ${date.getFullYear()}年`}`
 }
 
-// 监听筛选条件变化
-watch(activeCategory, fetchLikes)
+// 监听筛选条件变化（切换分类时重置到第 1 页）
+watch(activeCategory, () => {
+    pagination.currentPage = 1
+    fetchLikes()
+})
 
 // 初始化加载
 onMounted(fetchLikes)

@@ -29,7 +29,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, inject, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import UserList from '@/components/users/UserList.vue'
@@ -39,34 +39,48 @@ import { ElMessage } from 'element-plus'
 
 const router = useRouter()
 const userStore = useUserStore()
+const profileContext = inject('profileContext', null)
+const targetUserId = computed(() =>
+    profileContext ? profileContext.userId.value : userStore.userInfo.userId
+)
 const searchText = ref('')
 const loading = ref(true)
 const followingList = reactive([])
 
-// 初始化加载数据
-onMounted(async () => {
+const loadFollowing = async (uid) => {
+    if (!uid) return
+    loading.value = true
     try {
-        const { data } = await getFollowing(userStore.userInfo.userId)
+        const { data } = await getFollowing(uid)
         followingList.splice(0, followingList.length, ...(Array.isArray(data) ? data : []))
     } catch (error) {
-        ElMessage.error('数据加载失败')
+        if (!error?.isAxiosError && error?.message !== 'NOT_LOGIN') {
+            ElMessage.error('数据加载失败')
+        }
         console.error('加载关注列表失败:', error)
     } finally {
         loading.value = false
     }
-})
+}
+
+watch(targetUserId, (uid) => {
+    if (uid) loadFollowing(uid)
+}, { immediate: true })
 
 // 处理关注操作
 const handleFollowAction = async ({ userId, action }) => {
     const index = followingList.findIndex(u => u.userId === userId)
     if (index === -1) return
 
-    const originalStatus = followingList[index].isFollowing
+    const originalFollowing = followingList[index].isFollowing
+    const originalMutual = followingList[index].isMutual
+    const wasFollowedByOther = originalMutual || followingList[index]._followedByOther
 
     followingList[index] = {
         ...followingList[index],
-        isMutual: action === 'follow',
-        isFollowing: action === 'follow'
+        _followedByOther: wasFollowedByOther,
+        isFollowing: action === 'follow',
+        isMutual: action === 'follow' ? Boolean(wasFollowedByOther) : false
     }
     try {
         if (action === 'follow') {
@@ -76,8 +90,14 @@ const handleFollowAction = async ({ userId, action }) => {
         }
         ElMessage.success(action === 'follow' ? '关注成功' : '已取消关注')
     } catch (error) {
-        followingList[index].isFollowing = originalStatus
-        ElMessage.error('操作失败，请重试')
+        followingList[index] = {
+            ...followingList[index],
+            isFollowing: originalFollowing,
+            isMutual: originalMutual
+        }
+        if (!error?.isAxiosError && error?.message !== 'NOT_LOGIN') {
+            ElMessage.error('操作失败，请重试')
+        }
         console.error('关注操作失败:', error)
     }
 }

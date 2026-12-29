@@ -18,13 +18,13 @@ public class FollowServiceImpl implements FollowService {
     private FollowsMapper followsMapper;
 
     @Override
-    public List<FollowingData> getFollowingData(int userId) {
-        return followsMapper.getFollowingData(userId);
+    public List<FollowingData> getFollowingData(int userId, int viewerId) {
+        return followsMapper.getFollowingData(userId, viewerId);
     }
 
     @Override
-    public List<FollowingData> getFansData(int userId) {
-        return followsMapper.getFansData(userId);
+    public List<FollowingData> getFansData(int userId, int viewerId) {
+        return followsMapper.getFansData(userId, viewerId);
     }
 
     @Override

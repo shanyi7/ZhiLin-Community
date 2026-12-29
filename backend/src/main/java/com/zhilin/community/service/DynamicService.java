@@ -2,11 +2,13 @@ package com.zhilin.community.service;
 
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import com.zhilin.community.exception.BusinessException;
 import com.zhilin.community.pojo.database.Post;
 import com.zhilin.community.pojo.response.PostResponse;
 import com.zhilin.community.utils.AliOSSUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -46,21 +48,26 @@ public class DynamicService {
         return new PageInfo<>(posts);
     }
 
-    public PageInfo<PostResponse> getSelfPosts(Integer userId, Integer pageNum, Integer pageSize) {
+    public PageInfo<PostResponse> getSelfPosts(Integer userId, Integer viewerId, Integer pageNum, Integer pageSize) {
         PageHelper.startPage(pageNum, pageSize);
-        List<PostResponse> posts = postService.selectPostsListByUserId(userId);
+        List<PostResponse> posts = postService.selectPostsListByUserId(userId, viewerId);
         return new PageInfo<>(posts);
     }
 
-    public PageInfo<PostResponse> getCollectionsPosts(Integer userId, Integer pageNum, Integer pageSize) {
+    public PageInfo<PostResponse> getCollectionsPosts(Integer userId, Integer viewerId, Integer pageNum, Integer pageSize) {
         PageHelper.startPage(pageNum, pageSize);
-        List<PostResponse> posts = postService.selectCollectionsPostList(userId);
+        List<PostResponse> posts = postService.selectCollectionsPostList(userId, viewerId);
         return new PageInfo<>(posts);
     }
 
+    @Transactional
     public PostResponse createPost(String content, List<MultipartFile> images, Integer userId) throws IOException {
         List<String> imageUrls = new ArrayList<>();
         if (images != null && !images.isEmpty()) {
+            long nonEmptyCount = images.stream().filter(img -> img != null && !img.isEmpty()).count();
+            if (nonEmptyCount > 9) {
+                throw new BusinessException("TOO_MANY_IMAGES", "单条动态最多上传 9 张图片");
+            }
             for (MultipartFile image : images) {
                 if (image != null && !image.isEmpty()) {
                     imageUrls.add(aliOSSUtils.upload(image));
@@ -78,6 +85,6 @@ public class DynamicService {
         post.setUserId(userId);
 
         postService.createPost(post);
-        return postService.selectPostById(post.getPostId());
+        return postService.selectPostById(post.getPostId(), userId);
     }
 }

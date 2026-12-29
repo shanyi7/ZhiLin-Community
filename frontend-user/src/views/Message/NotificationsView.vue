@@ -59,26 +59,25 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { MagicStick, CircleCheck, ArrowDown, Paperclip, Sell } from '@element-plus/icons-vue'
+import { MagicStick, CircleCheck, ArrowDown, Paperclip } from '@element-plus/icons-vue'
 import axios from '@/services/axios'
+import { useUserStore } from '@/stores/user'
+import { useNotifyStore } from '@/stores/notify'
 
-// 通知类型配置映射
+const userStore = useUserStore()
+const notifyStore = useNotifyStore()
+
+// 通知类型配置映射（与后端 DeclarationRequest 支持的 system / security 保持一致）
 const NOTICE_CONFIG = {
     system: {
         iconComponent: MagicStick,
-        tag: '通知',
+        tag: '系统通知',
         tagType: 'info',
-        iconColor: '#18181B'
-    },
-    activity: {
-        iconComponent: Sell,
-        tag: '活动',
-        tagType: 'success',
-        iconColor: '#2F7D73'
+        iconColor: '#1677FF'
     },
     security: {
         iconComponent: Paperclip,
-        tag: '提醒',
+        tag: '安全提醒',
         tagType: 'danger',
         iconColor: '#E8523F'
     }
@@ -87,7 +86,6 @@ const NOTICE_CONFIG = {
 const categories = ref([
     { value: 'all', label: '全部通知' },
     { value: 'system', label: '系统消息' },
-    { value: 'activity', label: '活动通知' },
     { value: 'security', label: '安全提醒' }
 ])
 
@@ -170,33 +168,31 @@ const changeCategory = (command) => {
 // 标记单个通知为已读（本地状态更新并同步后端系统通知已读）
 const markAsRead = async (notice) => {
     if (!notice.unread) return
-    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
     try {
-        if (userInfo.userId) {
+        if (userStore.userInfo.userId) {
             await axios.put('/notify/mark-as-read', {
-                userId: userInfo.userId,
                 notifyType: 'system'
             })
+            notifyStore.fetchUnreadCounts()
         }
         notice.unread = false
-    } catch (error) {
-        console.error('标记已读失败:', error)
+    } catch {
+        // 全局拦截器已处理
     }
 }
 
 // 标记所有通知为已读
 const markAllRead = async () => {
-    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
     try {
-        if (userInfo.userId) {
+        if (userStore.userInfo.userId) {
             await axios.put('/notify/mark-as-read', {
-                userId: userInfo.userId,
                 notifyType: 'system'
             })
+            notifyStore.fetchUnreadCounts()
         }
         notifications.value.forEach(n => n.unread = false)
-    } catch (error) {
-        console.error('全部标记已读失败:', error)
+    } catch {
+        // 全局拦截器已处理
     }
 }
 
@@ -265,8 +261,8 @@ onMounted(fetchNotifications)
 }
 
 .notice-item.unread {
-    background: #e8f4ff;
-    border-color: 1px solid #1a73e8;
+    background: #f0f7ff;
+    border-left: 3px solid #1677ff;
 }
 
 .badge-dot {
@@ -274,23 +270,19 @@ onMounted(fetchNotifications)
 }
 
 /* 优化红点动画 */
-.badge-dot ::v-deep(.el-badge__content) {
+.badge-dot :deep(.el-badge__content) {
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.badge-dot ::v-deep(.el-badge__content.is-dot) {
-    /* 初始状态 */
+.badge-dot :deep(.el-badge__content.is-dot) {
+    top: 2px;
+    right: 0px;
     transform: scale(1) translate(50%, -50%);
     opacity: 1;
-
-    /* 添加缩放原点 */
     transform-origin: 100% 0%;
-
-    /* 新增消失动画 */
-    &.hide-dot {
-        transform: scale(0) translate(50%, -50%);
-        opacity: 0;
-    }
+    background: #ff4d4f;
+    box-shadow: 0 0 0 1px #fff;
+    animation: dot-appear 0.2s ease-out;
 }
 
 /* 新增入场动画 */
@@ -304,15 +296,6 @@ onMounted(fetchNotifications)
         transform: scale(1) translate(50%, -50%);
         opacity: 1;
     }
-}
-
-.badge-dot ::v-deep(.el-badge__content.is-dot) {
-    top: 2px;
-    right: 0px;
-    transform: translate(50%, -50%);
-    background: #ff4d4f;
-    box-shadow: 0 0 0 1px #fff;
-    animation: dot-appear 0.2s ease-out;
 }
 
 .notice-icon {

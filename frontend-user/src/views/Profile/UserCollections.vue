@@ -11,11 +11,10 @@
 
                 <!-- 图片展示（带预览） -->
                 <div class="post-image" v-if="post.image">
-                    <el-image :src="post.image" fit="cover" :scroll-container="scrollContainer"
-                        :preview-src-list="[post.image]">
+                    <el-image :src="post.image" fit="cover" :preview-src-list="[post.image]">
                         <template #error>
                             <div class="image-slot">
-                                <i class="el-icon-picture-outline"></i>
+                                <el-icon :size="24"><Picture /></el-icon>
                             </div>
                         </template>
                     </el-image>
@@ -54,7 +53,7 @@
                             </el-icon>
                             <span>{{ post.starsCount }}</span>
                         </div>
-                        <div class="options">
+                        <div class="options" v-if="isOwnProfile">
                             <el-dropdown trigger="click" placement="bottom-end">
                                 <el-button class="more-btn" link size="small">
                                     <MoreOutlined />
@@ -85,43 +84,50 @@
 </template>
 
 <script setup>
-import { ref, onMounted, reactive } from 'vue'
+import { ref, reactive, computed, inject, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ChatDotRound, Remove } from '@element-plus/icons-vue'
+import { ChatDotRound, Remove, Picture } from '@element-plus/icons-vue'
 import { MoreOutlined, LikeFilled, LikeOutlined, StarFilled, StarOutlined } from '@ant-design/icons-vue'
 import { getCollectionsPosts, toggleStar } from '@/api/post'
 import { useUserStore } from '@/stores/user'
 import { formatTime } from '@/utils/helpers'
 
 const userStore = useUserStore()
+const profileContext = inject('profileContext', null)
+const isOwnProfile = computed(() => (profileContext ? profileContext.isOwnProfile.value : true))
+const targetUserId = computed(() =>
+    profileContext ? profileContext.userId.value : userStore.userInfo.userId
+)
 const posts = ref([])
 const loading = ref(false)
 const pagination = reactive({
     currentPage: 1,
     pageSize: 5,
     total: 0
-});
+})
 
 // 获取收藏列表
 const fetchPosts = async () => {
-    if (loading.value) return
+    if (loading.value || !targetUserId.value) return
     try {
         loading.value = true
         const { data } = await getCollectionsPosts({
-            userId: userStore.userInfo.userId,
+            userId: targetUserId.value,
             pageNum: pagination.currentPage,
             pageSize: pagination.pageSize,
         })
         posts.value = (data?.list || []).map(mapApiData)
         pagination.total = data?.total || 0
     } catch (err) {
-        ElMessage.error('加载收藏失败')
+        if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+            ElMessage.error('加载收藏失败')
+        }
         console.error(err)
     } finally {
         loading.value = false
     }
 }
-// API数据转换
+
 const mapApiData = (item) => ({
     id: item.postId,
     author: item.nickname || '匿名用户',
@@ -134,18 +140,18 @@ const mapApiData = (item) => ({
     liked: !!item.liked,
     stared: true,
 })
-// 新增分页事件处理
+
 const handleCurrentChange = (newPage) => {
-    pagination.currentPage = newPage;
+    pagination.currentPage = newPage
     fetchPosts()
 }
 
 const handleSizeChange = (newSize) => {
-    pagination.pageSize = newSize;
+    pagination.pageSize = newSize
     pagination.currentPage = 1
     fetchPosts()
 }
-// 取消收藏（调用收藏接口而非删帖接口）
+
 const removePost = async (id) => {
     try {
         await ElMessageBox.confirm('确定要将该帖子移出收藏吗？', '移除收藏', {
@@ -166,28 +172,36 @@ const removePost = async (id) => {
             ElMessage.error(res?.msg || '移除失败')
         }
     } catch (err) {
-        ElMessage.error(err?.response?.data?.msg || '移除失败')
+        if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+            ElMessage.error('移除失败')
+        }
     }
 }
+
 const formatContent = (content) => {
-    if (!content) return '无记录';
+    if (!content) return '无记录'
     return content.length > 24
         ? `${content.substring(0, 24)}...`
-        : content;
-};
+        : content
+}
+
 const formatAuthor = (content) => {
-    if (!content) return '无记录';
+    if (!content) return '无记录'
     return content.length > 6
         ? `${content.substring(0, 6)}...`
-        : content;
-};
-// 在组件挂载时加载数据
-onMounted(() => {
-    fetchPosts()
-})
+        : content
+}
 
-// 设置 el-image 滚动容器为 window（默认）
-const scrollContainer = () => window
+watch(
+    targetUserId,
+    (id) => {
+        if (id) {
+            pagination.currentPage = 1
+            fetchPosts()
+        }
+    },
+    { immediate: true }
+)
 </script>
 
 <style scoped>

@@ -5,6 +5,7 @@ import com.zhilin.community.pojo.database.User;
 import com.zhilin.community.pojo.reset.ResetRequest;
 import com.zhilin.community.pojo.user.UpdateForm;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
@@ -59,6 +60,9 @@ public interface UserMapper {
 
     @Update("UPDATE information info JOIN users ON info.user_id = users.user_id SET avatar_url = #{avatarUrl} WHERE users.chat_number = #{chatNumber}")
     boolean updateAvatarUrl(String avatarUrl, String chatNumber);
+
+    @Update("UPDATE information info JOIN users ON info.user_id = users.user_id SET cover_url = #{coverUrl} WHERE users.chat_number = #{chatNumber}")
+    boolean updateCoverUrl(@Param("coverUrl") String coverUrl, @Param("chatNumber") String chatNumber);
 
     boolean updateInfo(UpdateForm updateForm);
 

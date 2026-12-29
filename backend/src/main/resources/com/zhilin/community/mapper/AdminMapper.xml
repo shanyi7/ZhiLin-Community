@@ -28,8 +28,11 @@
             <if test="role != null and role != ''">
                 AND u.role = #{role}
             </if>
-            <if test="startTime != null and endTime != null">
-                AND u.register_date BETWEEN #{startTime} AND #{endTime}
+            <if test="startTime != null">
+                AND u.register_date &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND u.register_date &lt; #{endTime}
             </if>
         </where>
         ORDER BY u.user_id ASC
@@ -38,6 +41,13 @@
     <update id="updateUserStatus">
         UPDATE users SET status = #{status} WHERE user_id = #{userId}
     </update>
+
+    <delete id="deleteOrphanLikesForUserContent">
+        DELETE FROM likes
+        WHERE (target_type = 'post' AND target_id IN (SELECT post_id FROM posts WHERE user_id = #{userId}))
+           OR (target_type = 'comment' AND target_id IN (SELECT comment_id FROM comments WHERE user_id = #{userId}))
+           OR (target_type = 'reply' AND target_id IN (SELECT reply_id FROM replies WHERE user_id = #{userId}))
+    </delete>
 
     <delete id="deleteUserNotifications">
         DELETE FROM notifications WHERE user_id = #{userId} OR trigger_user_id = #{userId}
@@ -103,8 +113,8 @@
     <update id="updateUserInfoByUserId">
         UPDATE information
         SET nickname = #{req.nickname},
-            avatar_url = COALESCE(#{req.avatarUrl}, avatar_url),
-            gender = COALESCE(#{req.gender}, gender),
+            avatar_url = COALESCE(NULLIF(#{req.avatarUrl}, ''), avatar_url),
+            gender = COALESCE(NULLIF(#{req.gender}, ''), gender),
             phone_number = #{req.phoneNumber},
             email = #{req.email},
             birthday = #{req.birthday},
@@ -114,6 +124,14 @@
             address = #{req.address}
         WHERE user_id = #{userId}
     </update>
+
+    <select id="countOtherUserByEmail" resultType="int">
+        SELECT COUNT(*) FROM information WHERE email = #{email} AND user_id != #{excludeUserId}
+    </select>
+
+    <select id="countOtherUserByPhone" resultType="int">
+        SELECT COUNT(*) FROM information WHERE phone_number = #{phone} AND user_id != #{excludeUserId}
+    </select>
 
     <!-- 公告管理 -->
     <select id="selectDeclarations" resultType="com.zhilin.community.pojo.database.Declaration">
@@ -170,7 +188,31 @@
         DELETE FROM notifications WHERE action_type = 'system' AND target_id = #{declareId}
     </delete>
 
-    <!-- 帖子删除 -->
+    <!-- 帖子删除（先清理级联评论与回复的点赞/通知，杜绝孤儿数据） -->
+    <delete id="deletePostCascadeReplyLikes">
+        DELETE FROM likes
+        WHERE target_type = 'reply'
+          AND target_id IN (SELECT reply_id FROM replies WHERE post_id = #{postId})
+    </delete>
+
+    <delete id="deletePostCascadeReplyNotifications">
+        DELETE FROM notifications
+        WHERE target_type = 'reply'
+          AND target_id IN (SELECT reply_id FROM replies WHERE post_id = #{postId})
+    </delete>
+
+    <delete id="deletePostCascadeCommentLikes">
+        DELETE FROM likes
+        WHERE target_type = 'comment'
+          AND target_id IN (SELECT comment_id FROM comments WHERE post_id = #{postId})
+    </delete>
+
+    <delete id="deletePostCascadeCommentNotifications">
+        DELETE FROM notifications
+        WHERE target_type = 'comment'
+          AND target_id IN (SELECT comment_id FROM comments WHERE post_id = #{postId})
+    </delete>
+
     <delete id="deletePostLikes">
         DELETE FROM likes WHERE target_type = 'post' AND target_id = #{postId}
     </delete>
@@ -190,6 +232,18 @@
         WHERE comment_id = #{commentId}
     </select>
 
+    <delete id="deleteCommentChildReplyLikes">
+        DELETE FROM likes
+        WHERE target_type = 'reply'
+          AND target_id IN (SELECT reply_id FROM replies WHERE parent_comment_id = #{commentId})
+    </delete>
+
+    <delete id="deleteCommentChildReplyNotifications">
+        DELETE FROM notifications
+        WHERE target_type = 'reply'
+          AND target_id IN (SELECT reply_id FROM replies WHERE parent_comment_id = #{commentId})
+    </delete>
+
     <delete id="deleteCommentLikes">
         DELETE FROM likes WHERE target_type = 'comment' AND target_id = #{commentId}
     </delete>
@@ -208,6 +262,22 @@
         WHERE reply_id = #{replyId}
     </select>
 
+    <select id="countDirectChildReplies" resultType="int">
+        SELECT COUNT(*) FROM replies WHERE parent_reply_id = #{replyId}
+    </select>
+
+    <delete id="deleteReplyChildLikes">
+        DELETE FROM likes
+        WHERE target_type = 'reply'
+          AND target_id IN (SELECT reply_id FROM replies WHERE parent_reply_id = #{replyId})
+    </delete>
+
+    <delete id="deleteReplyChildNotifications">
+        DELETE FROM notifications
+        WHERE target_type = 'reply'
+          AND target_id IN (SELECT reply_id FROM replies WHERE parent_reply_id = #{replyId})
+    </delete>
+
     <delete id="deleteReplyLikes">
         DELETE FROM likes WHERE target_type = 'reply' AND target_id = #{replyId}
     </delete>
@@ -221,11 +291,11 @@
     </delete>
 
     <update id="decrementPostComments">
-        UPDATE posts SET comments = GREATEST(0, comments - #{delta}) WHERE post_id = #{postId}
+        UPDATE posts SET comments = GREATEST(0, CAST(comments AS SIGNED) - #{delta}) WHERE post_id = #{postId}
     </update>
 
     <update id="decrementCommentReplies">
-        UPDATE comments SET replies = GREATEST(0, replies - #{delta}) WHERE comment_id = #{commentId}
+        UPDATE comments SET replies = GREATEST(0, CAST(replies AS SIGNED) - #{delta}) WHERE comment_id = #{commentId}
     </update>
 
     <!-- 私信记录查询 -->
@@ -258,8 +328,11 @@
             <if test="messageType != null and messageType != ''">
                 AND m.message_type = #{messageType}
             </if>
-            <if test="startTime != null and endTime != null">
-                AND m.timestamp BETWEEN #{startTime} AND #{endTime}
+            <if test="startTime != null">
+                AND m.timestamp &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND m.timestamp &lt; #{endTime}
             </if>
         </where>
         ORDER BY m.timestamp DESC

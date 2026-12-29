@@ -151,8 +151,10 @@ const fetchPosts = async () => {
       }))
       pagination.total = res.data.total
     }
-  } catch {
-    ElMessage.error('获取帖子列表失败')
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('获取帖子列表失败')
+    }
   } finally {
     loading.value = false
   }
@@ -171,6 +173,7 @@ const handleReset = () => {
 
 const handleSizeChange = (newSize) => {
   pagination.pageSize = newSize
+  pagination.currentPage = 1
   fetchPosts()
 }
 
@@ -203,7 +206,7 @@ const deleteRow = async (row) => {
       ElMessage.error(res.msg || '删除失败')
     }
   } catch (err) {
-    if (err !== 'cancel' && err !== 'close') {
+    if (err !== 'cancel' && err !== 'close' && !err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
       ElMessage.error('删除失败')
     }
   }
@@ -227,7 +230,7 @@ const batchDelete = async () => {
       ElMessage.error(res.msg || '批量删除失败')
     }
   } catch (err) {
-    if (err !== 'cancel' && err !== 'close') {
+    if (err !== 'cancel' && err !== 'close' && !err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
       ElMessage.error('批量删除失败')
     }
   }

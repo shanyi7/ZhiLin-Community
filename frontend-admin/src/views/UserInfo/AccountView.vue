@@ -62,7 +62,7 @@
               :disabled="row.role === 'admin'"
               @click="handleToggleStatus(row, row.status === 'normal' ? 'frozen' : 'normal')"
             >
-              {{ row.status === 'normal' ? '冻结' : '解冻' }}
+              {{ row.status === 'normal' ? '冻结' : (row.status === 'banned' ? '解封' : '解冻') }}
             </el-button>
             <el-button
               v-if="row.status !== 'banned'"
@@ -162,8 +162,10 @@ const fetchAccounts = async () => {
     } else {
       ElMessage.error(res.msg || '获取账户数据失败')
     }
-  } catch {
-    ElMessage.error('获取账户数据失败')
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('获取账户数据失败')
+    }
   } finally {
     loading.value = false
   }
@@ -187,6 +189,7 @@ const handleReset = () => {
 
 const handleSizeChange = (newSize) => {
   pagination.pageSize = newSize
+  pagination.currentPage = 1
   fetchAccounts()
 }
 
@@ -196,7 +199,14 @@ const handleCurrentChange = (newPage) => {
 }
 
 const handleToggleStatus = async (row, newStatus) => {
-  const actionLabel = newStatus === 'frozen' ? '冻结' : newStatus === 'banned' ? '封禁' : '恢复正常'
+  const actionLabel =
+    newStatus === 'frozen'
+      ? '冻结'
+      : newStatus === 'banned'
+        ? '封禁'
+        : row.status === 'banned'
+          ? '解封'
+          : '解冻'
   try {
     await ElMessageBox.confirm(
       `确定将账号 ${row.chatNumber}（${row.nickname}）设置为「${actionLabel}」吗？${newStatus !== 'normal' ? '该用户将被立即强制下线。' : ''}`,
@@ -211,7 +221,7 @@ const handleToggleStatus = async (row, newStatus) => {
       ElMessage.error(res.msg || '操作失败')
     }
   } catch (err) {
-    if (err !== 'cancel' && err !== 'close') {
+    if (err !== 'cancel' && err !== 'close' && !err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
       ElMessage.error('状态更新失败')
     }
   }
@@ -232,7 +242,7 @@ const deleteRow = async (row) => {
       ElMessage.error(res.msg || '删除失败')
     }
   } catch (err) {
-    if (err !== 'cancel' && err !== 'close') {
+    if (err !== 'cancel' && err !== 'close' && !err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
       ElMessage.error('删除失败')
     }
   }

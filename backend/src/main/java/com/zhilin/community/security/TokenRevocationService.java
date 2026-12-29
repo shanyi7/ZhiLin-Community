@@ -3,6 +3,7 @@ package com.zhilin.community.security;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
@@ -18,9 +19,11 @@ public class TokenRevocationService {
 
     private static final String BLACKLIST_PREFIX = "auth:blacklist:";
     private static final String USER_MIN_IAT_PREFIX = "auth:user:min-iat:";
-    private static final Duration DEFAULT_USER_REVOCATION_TTL = Duration.ofHours(13);
 
     private final RedisTemplate<String, Object> redisTemplate;
+
+    @Value("${app.jwt.expiration-ms:43200000}")
+    private long jwtExpirationMs;
 
     public void revokeToken(String rawToken, Claims claims) {
         if (rawToken == null || rawToken.isBlank()) {
@@ -38,11 +41,9 @@ public class TokenRevocationService {
         if (userId == null) {
             return;
         }
-        // JWT iat has second precision; record current time truncated to seconds + 1s buffer?
-        // Actually recording current epoch seconds ensures any token issued BEFORE now is rejected,
-        // while a fresh login >= now + 1s (or exact ms check) works cleanly. Use epoch seconds!
         long nowSeconds = System.currentTimeMillis() / 1000L;
-        redisTemplate.opsForValue().set(USER_MIN_IAT_PREFIX + userId, String.valueOf(nowSeconds), DEFAULT_USER_REVOCATION_TTL);
+        Duration ttl = Duration.ofMillis(Math.max(3600_000L, jwtExpirationMs + 3600_000L));
+        redisTemplate.opsForValue().set(USER_MIN_IAT_PREFIX + userId, String.valueOf(nowSeconds), ttl);
         log.info("已撤销用户 {} 的全部历史登录凭证", userId);
     }
 
@@ -62,7 +63,8 @@ public class TokenRevocationService {
                     long minIatSec = Long.parseLong(minIatObj.toString());
                     Date issuedAt = claims.getIssuedAt();
                     long tokenIatSec = issuedAt != null ? issuedAt.getTime() / 1000L : 0L;
-                    if (tokenIatSec <= minIatSec) {
+                    // 使用严格小于 (<)，避免用户在改密后同一秒重新登录被误判吊销
+                    if (tokenIatSec < minIatSec) {
                         return true;
                     }
                 }

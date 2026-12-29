@@ -20,8 +20,8 @@
           placeholder="搜索标题..."
           clearable
           style="width: 200px"
-          @keyup.enter="loadDeclarations"
-          @clear="loadDeclarations"
+          @keyup.enter="handleSearch"
+          @clear="handleSearch"
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
@@ -85,7 +85,6 @@ import { getDeclarations } from '@/api/notify'
 const typeOptions = [
   { value: 'all', label: '全部公告' },
   { value: 'system', label: '系统通知' },
-  { value: 'activity', label: '社区活动' },
   { value: 'security', label: '安全提醒' }
 ]
 
@@ -130,6 +129,11 @@ const loadDeclarations = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const handleSearch = () => {
+  pageNum.value = 1
+  loadDeclarations()
 }
 
 const openDetail = (item) => {

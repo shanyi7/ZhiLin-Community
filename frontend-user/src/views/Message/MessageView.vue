@@ -24,16 +24,16 @@
       </div>
 
       <el-tabs :model-value="activeTab" class="message-tabs" @tab-click="handleTabClick">
-        <el-tab-pane label="我的私信" name="whisper">
+        <el-tab-pane label="我的私信" name="whisper" lazy>
           <WhisperView ref="whisperRef" />
         </el-tab-pane>
-        <el-tab-pane label="评论互动" name="interaction">
+        <el-tab-pane label="评论互动" name="interaction" lazy>
           <InteractionView ref="interactionRef" />
         </el-tab-pane>
-        <el-tab-pane label="收到的赞" name="likes">
+        <el-tab-pane label="收到的赞" name="likes" lazy>
           <LikeSumView ref="likesRef" />
         </el-tab-pane>
-        <el-tab-pane label="系统通知" name="system">
+        <el-tab-pane label="系统通知" name="system" lazy>
           <NotificationsView ref="notificationsRef" />
         </el-tab-pane>
       </el-tabs>

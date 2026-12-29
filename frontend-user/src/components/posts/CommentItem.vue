@@ -1,29 +1,40 @@
 <template>
     <div class="comment-item">
         <div class="comment-avatar">
-            <el-popover placement="top-start" trigger="hover" :width="280" popper-class="user-card-popover">
+            <el-popover v-if="currentUser?.id" placement="top-start" trigger="hover" :width="280"
+                popper-class="user-card-popover">
                 <template #reference>
-                    <el-avatar :size="30" :src="comment.avatar" />
+                    <el-avatar :size="30" :src="comment.avatar || defaultAvatar" @error="() => false">
+                        <img :src="defaultAvatar" alt="头像" />
+                    </el-avatar>
                 </template>
                 <UserProfileCard :user="comment" :current-user="currentUser" @toggle-follow="toggleFollow(comment)"
                     @message="handleMessage(comment.userId)" />
             </el-popover>
+            <el-avatar v-else :size="30" :src="comment.avatar || defaultAvatar" @error="() => false">
+                <img :src="defaultAvatar" alt="头像" />
+            </el-avatar>
         </div>
         <div class="comment-content">
-            <span class="comment-author">{{ comment.author }}</span>
-            <p v-if="comment.hasParentReply" class="reply-text">回复
-                <el-popover placement="top-start" trigger="hover" :width="280" popper-class="user-card-popover">
+            <span class="comment-author" :class="{ clickable: Boolean(comment.chatNumber) }"
+                @click="goProfile(comment.chatNumber)">{{ comment.author }}</span>
+            <p v-if="comment.hasParentReply && comment.parentReply" class="reply-text">回复
+                <el-popover v-if="currentUser?.id" placement="top-start" trigger="hover" :width="280"
+                    popper-class="user-card-popover">
                     <template #reference>
-                        <el-link href="/" type="primary" :underline="false">
-                            <div class="reply-author">
-                                @{{ comment.replyTo }}
-                            </div>
-                        </el-link>
+                        <span class="reply-author" :class="{ clickable: Boolean(comment.parentReply.chatNumber) }"
+                            @click="goProfile(comment.parentReply.chatNumber)">
+                            @{{ comment.replyTo || comment.parentReply.author }}
+                        </span>
                     </template>
                     <UserProfileCard :user="comment.parentReply" :current-user="currentUser"
                         @toggle-follow="toggleFollow(comment.parentReply)"
                         @message="handleMessage(comment.parentReply.userId)" />
-                </el-popover>：
+                </el-popover>
+                <span v-else class="reply-author">@{{ comment.replyTo || comment.parentReply.author }}</span>：
+            </p>
+            <p v-else-if="comment.hasParentReply" class="reply-text">回复
+                <span class="reply-author muted">@{{ comment.replyTo || '原评论用户' }}</span>：
             </p>
             <p class="comment-text" :class="{ 'inline-comment': comment.hasParentReply }">{{ comment.content }}</p>
 
@@ -33,7 +44,7 @@
                 </span>
                 <div class="post-actions">
                     <el-button link class="like-btn" :class="{ 'liked': comment.liked }"
-                        @click="$emit('toggle-comment-like', { postId: postId, commentId: comment.id })">
+                        @click="$emit('toggle-comment-like', { postId: postId, commentId: comment.id, kind: itemKind })">
                         <div class="like-icon">
                             <LikeFilled v-if="comment.liked" />
                             <LikeOutlined v-else />
@@ -41,7 +52,7 @@
                         {{ comment.likes }}
                     </el-button>
                     <el-button link :icon="ChatDotRound" class="action-btn"
-                        @click="$emit('toggle-reply', { type: comment.kind, id: comment.id })">
+                        @click="handleReplyClick">
                         回复
                     </el-button>
                 </div>
@@ -61,7 +72,7 @@
             </div>
 
             <div class="reply-control"
-                v-if="comment.replies?.length || comment.replyCount && comment.kind === 'comment'">
+                v-if="(comment.replies?.length || comment.replyCount) && itemKind === 'comment'">
                 <span class="reply-count">
                     共 {{ comment.replies?.length || comment.replyCount }} 条回复，
                 </span>
@@ -69,17 +80,17 @@
                     {{ showReplies[comment.id] ? '收起' : '点击查看' }}
                 </el-button>
             </div>
-            <div class="reply-list" v-if="showReplies[comment.id]">
-                <CommentItem v-for="reply in comment.replies" :key="reply.id" :post-id="postId" :comment="reply"
-                    :current-user="currentUser" :active-reply-info="activeReplyInfo" :show-replies="showReplies"
+            <div class="reply-list" v-if="itemKind === 'comment' && showReplies[comment.id]">
+                <CommentItem v-for="reply in comment.replies" :key="`reply-${reply.id}`" :post-id="postId"
+                    :parent-comment-id="comment.id" :comment="reply" :current-user="currentUser"
+                    :active-reply-info="activeReplyInfo" :show-replies="showReplies"
                     @toggle-reply="$emit('toggle-reply', $event)" @toggle-replies="$emit('toggle-replies', $event)"
                     @toggle-comment-like="$emit('toggle-comment-like', $event)" @report="$emit('report', $event)"
                     @submit-reply="$emit('submit-reply', $event)" />
             </div>
-            <div class="reply-section"
-                v-if="isReplyActive('comment', comment.id) || isReplyActive('reply', comment.id)">
+            <div class="reply-section" v-if="currentUser?.id && isReplyActive(itemKind, comment.id)">
                 <CommentInput :avatar="currentUser.avatar" :rows="2" :reply-to="comment.author"
-                    @submit="content => $emit('submit-reply', { postId: postId, commentId: comment.id, content })" />
+                    @submit="handleReplySubmit" />
             </div>
 
         </div>
@@ -87,6 +98,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatTime } from '@/utils/helpers'
 import { LikeFilled, LikeOutlined, MoreOutlined, WarningOutlined } from '@ant-design/icons-vue'
@@ -94,12 +106,18 @@ import { ChatDotRound } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import UserProfileCard from './UserProfileCard.vue'
 import CommentInput from './CommentInput.vue'
-import axios from '@/services/axios'
+import { followUser, unfollowUser, getSessionUser } from '@/api/user'
+import { checkSession, createSession } from '@/api/chat'
+import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
 const props = defineProps({
     postId: {
         type: Number,
         required: true
+    },
+    parentCommentId: {
+        type: Number,
+        default: null
     },
     comment: {
         type: Object,
@@ -112,12 +130,28 @@ const props = defineProps({
     activeReplyInfo: Object,
     showReplies: {
         type: Object,
-        default: () => ({}) // 默认空对象
+        default: () => ({})
     }
 })
-const router = useRouter();
+
+const router = useRouter()
+const itemKind = computed(() => props.comment.kind || 'comment')
 
 const emit = defineEmits(['toggle-reply', 'toggle-comment-like', 'submit-reply', 'report', 'toggle-replies', 'load-replies'])
+
+const promptLogin = (action) => {
+    ElMessage.info(`登录后即可${action}`)
+    router.push({
+        path: '/user/login',
+        query: { redirect: router.currentRoute.value.fullPath }
+    })
+}
+
+const goProfile = (chatNumber) => {
+    if (!chatNumber) return
+    if (!props.currentUser?.id) return promptLogin('查看用户主页')
+    router.push(`/hub/profile/${chatNumber}`)
+}
 
 const toggleReplies = (commentId) => {
     if (!props.comment.repliesLoaded) {
@@ -125,78 +159,76 @@ const toggleReplies = (commentId) => {
     }
     emit('toggle-replies', commentId)
 }
-// 判断当前激活的回复类型和ID
-const isReplyActive = (type, id) => {
-    return props.activeReplyInfo?.type === type && props.activeReplyInfo?.id === id;
+
+const handleReplyClick = () => {
+    if (!props.currentUser?.id) return promptLogin('回复评论')
+    emit('toggle-reply', {
+        type: itemKind.value,
+        id: props.comment.id,
+        parentCommentId: props.parentCommentId || props.comment.id
+    })
 }
 
-const handleMessage = async (userId) => {
+const handleReplySubmit = (content) => {
+    const isNestedReply = itemKind.value === 'reply'
+    emit('submit-reply', {
+        postId: props.postId,
+        commentId: isNestedReply ? (props.parentCommentId || props.comment.commentId) : props.comment.id,
+        parentRelyId: isNestedReply ? Number(props.comment.id) : null,
+        content
+    })
+}
+
+const isReplyActive = (type, id) => {
+    return props.activeReplyInfo?.type === type && String(props.activeReplyInfo?.id) === String(id)
+}
+
+const toggleFollow = async (targetUser) => {
+    if (!targetUser?.userId) return
+    if (!props.currentUser?.id) return promptLogin('关注用户')
+    if (props.currentUser.id === targetUser.userId) return ElMessage.info('这是您自己')
+    const originalStatus = !!targetUser.followed
+    targetUser.followed = !originalStatus
+    try {
+        if (originalStatus) {
+            await unfollowUser(targetUser.userId)
+            ElMessage.success('已取消关注')
+        } else {
+            await followUser(targetUser.userId)
+            ElMessage.success('关注成功')
+        }
+    } catch {
+        targetUser.followed = originalStatus
+    }
+}
+
+const handleMessage = async (targetUserId) => {
+    if (!targetUserId) return
+    if (!props.currentUser?.id) return promptLogin('发起私信')
     const chatNumber = props.currentUser.chatNumber
-    if (props.currentUser.id === userId)
-        return ElMessage.info('请注意，这是你自己！');
+    if (props.currentUser.id === targetUserId) {
+        return ElMessage.info('请注意，这是你自己！')
+    }
 
     try {
-        const existingSession = await checkExistingSession(userId)
-        if (existingSession) {
+        const checkRes = await checkSession(targetUserId)
+        if (checkRes?.data?.id) {
             return router.push({
                 name: 'Whisper',
                 params: { chatNumber },
-                query: { sessionId: existingSession.id }
+                query: { sessionId: checkRes.data.id }
             })
         }
 
-        const newSession = await createNewChatSession(userId)
+        await getSessionUser(targetUserId)
+        const createRes = await createSession(targetUserId)
         router.push({
             name: 'Whisper',
             params: { chatNumber },
-            query: { sessionId: newSession.id }
-        });
+            query: { sessionId: createRes.data }
+        })
     } catch (error) {
         console.error('私信操作失败:', error)
-        ElMessage.error(error.message || '私信功能暂时不可用')
-    }
-}
-// 检查是否存在已有会话
-const checkExistingSession = async (userId) => {
-    try {
-        const { data: sessionRes } = await axios.get('/chat/sessions/check', {
-            params: { userId: props.currentUser.id, contactId: userId }
-        })
-        return sessionRes || null
-    } catch (error) {
-        console.error('检查会话失败:', error)
-        return null
-    }
-}
-// 通用会话创建方法
-const createNewChatSession = async (user) => {
-    try {
-        const targetUserId = typeof user === 'object' ? user.userId : user
-        // 获取用户详细信息
-        const { data: userData } = await axios.get('/user/session', {
-            params: { targetUserId }
-        })
-        // 创建新会话
-        const { data: sessionData } = await axios.post('/chat/sessions/create', {
-            userId: props.currentUser.id,
-            contactId: targetUserId
-        })
-        // 构建会话对象
-        const newSession = {
-            id: sessionData,
-            contactId: targetUserId,
-            contactNickname: userData.nickname,
-            contactAvatarUrl: userData.avatarUrl,
-            contactAccount: userData.chatNumber,
-            lastMessage: '',
-            lastActiveTime: new Date().toISOString(),
-            unreadCount: 0,
-            messages: []
-        }
-        return newSession
-    } catch (error) {
-        console.error('会话创建失败:', error)
-        throw error
     }
 }
 </script>
@@ -227,6 +259,14 @@ const createNewChatSession = async (user) => {
         font-weight: 500;
         margin-right: 8px;
         white-space: nowrap;
+
+        &.clickable {
+            cursor: pointer;
+
+            &:hover {
+                color: var(--zl-blue);
+            }
+        }
     }
 
     .reply-text {
@@ -257,7 +297,20 @@ const createNewChatSession = async (user) => {
         display: inline-block;
         font-size: 15px;
         padding: 0 4px;
+        color: var(--zl-blue);
         vertical-align: baseline;
+
+        &.clickable {
+            cursor: pointer;
+
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+
+        &.muted {
+            color: var(--zl-text-muted);
+        }
     }
 
     .comment-meta {

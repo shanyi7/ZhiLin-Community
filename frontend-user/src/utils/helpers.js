@@ -7,10 +7,13 @@
  * @returns {string} 格式化后的时间字符串
  */
 export const formatTime = (input, showFullTime = false) => {
-  // 处理各种输入类型
-  const date = new Date(
-    typeof input === "string" ? input.replace(/-/g, "/") : input
-  );
+  if (input === null || input === undefined || input === '') return "无效时间";
+  // 仅对不带 T/Z 的普通空格日期字符串做斜杠兼容，避免破坏标准 ISO-8601 字符串
+  const normalized =
+    typeof input === "string" && !input.includes("T") && !input.includes("Z")
+      ? input.replace(/-/g, "/")
+      : input;
+  const date = new Date(normalized);
 
   if (isNaN(date)) return "无效时间";
 
@@ -71,15 +74,17 @@ export const formatTime = (input, showFullTime = false) => {
  * @returns {string} 格式化后的字符串
  */
 export const abbreviateNumber = (num) => {
-  if (num < 1000) return num.toString();
+  const value = Number(num);
+  if (!Number.isFinite(value)) return "0";
+  if (value < 1000) return value.toString();
   const units = ["K", "W", "M"]; // 千、万、百万
-  const decimal = num < 10000 ? 1 : 0; // 万以下保留1位小数
+  const decimal = value < 10000 ? 1 : 0; // 万以下保留1位小数
 
-  return num >= 1000000
-    ? `${(num / 1000000).toFixed(decimal)}${units[2]}`
-    : num >= 10000
-    ? `${(num / 10000).toFixed(decimal)}${units[1]}`
-    : `${(num / 1000).toFixed(decimal)}${units[0]}`;
+  return value >= 1000000
+    ? `${(value / 1000000).toFixed(decimal)}${units[2]}`
+    : value >= 10000
+    ? `${(value / 10000).toFixed(decimal)}${units[1]}`
+    : `${(value / 1000).toFixed(decimal)}${units[0]}`;
 };
 
 /**
@@ -119,13 +124,15 @@ export const loadScript = (url) => {
 };
 // 添加数字格式化方法
 export const formatNumber = (num) => {
-  if (num >= 1000000) {
-    return (num / 1000000).toFixed(1) + "M";
+  const value = Number(num);
+  if (!Number.isFinite(value)) return "0";
+  if (value >= 1000000) {
+    return (value / 1000000).toFixed(1) + "M";
   }
-  if (num >= 1000) {
-    return (num / 1000).toFixed(1) + "K";
+  if (value >= 1000) {
+    return (value / 1000).toFixed(1) + "K";
   }
-  return num.toString();
+  return value.toString();
 };
 // 使用示例：
 // import { formatTime, debounce } from '@/utils/helpers'

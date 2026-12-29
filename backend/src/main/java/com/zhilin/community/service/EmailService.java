@@ -40,13 +40,15 @@ public class EmailService {
         context.setVariable("code", code);
         String htmlContent = templateEngine.process("email/verification", context);
 
-        ClassPathResource logo = new ClassPathResource("static/logo.jpg");
-        helper.addInline("logo", logo);
-
         helper.setFrom(fromEmail);
         helper.setTo(toEmail);
         helper.setSubject(title);
+        // Spring MimeMessageHelper 要求先 setText 再 addInline，才能正确解析 cid 内嵌图片
         helper.setText(htmlContent, true);
+        ClassPathResource logo = new ClassPathResource("static/logo.jpg");
+        if (logo.exists()) {
+            helper.addInline("logo", logo);
+        }
 
         mailSender.send(message);
     }

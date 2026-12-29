@@ -103,6 +103,7 @@ const authorChartRef = ref(null)
 let trendChart = null
 let statusChart = null
 let authorChart = null
+let resizeObserver = null
 
 const stats = reactive({
   totalUsers: 0,
@@ -261,6 +262,16 @@ const handleResize = () => {
   authorChart?.resize()
 }
 
+const observeChartContainers = () => {
+  if (typeof ResizeObserver === 'undefined' || resizeObserver) return
+  resizeObserver = new ResizeObserver(() => {
+    handleResize()
+  })
+  ;[trendChartRef.value, statusChartRef.value, authorChartRef.value].forEach((el) => {
+    if (el) resizeObserver.observe(el)
+  })
+}
+
 const fetchStats = async () => {
   try {
     loading.value = true
@@ -269,11 +280,14 @@ const fetchStats = async () => {
       Object.assign(stats, res.data)
       await nextTick()
       renderCharts()
+      observeChartContainers()
     } else {
       ElMessage.error(res.msg || '获取统计数据失败')
     }
-  } catch {
-    ElMessage.error('获取看板统计失败')
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('获取看板统计失败')
+    }
   } finally {
     loading.value = false
   }
@@ -286,6 +300,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
+  resizeObserver?.disconnect()
+  resizeObserver = null
   trendChart?.dispose()
   statusChart?.dispose()
   authorChart?.dispose()

@@ -43,7 +43,11 @@ public interface PostService {
      * @param postId 帖子ID
      * @return 返回查询结果
      */
-    PostResponse selectPostById(Integer postId);
+    PostResponse selectPostById(Integer postId, Integer viewerId);
+
+    default PostResponse selectPostById(Integer postId) {
+        return selectPostById(postId, null);
+    }
 
     /**
      * 创建新帖子
@@ -67,7 +71,7 @@ public interface PostService {
      */
     Long countFollowedPosts(Integer userId);
 
-    List<PostResponse> selectPostsListByUserId(Integer userId);
+    List<PostResponse> selectPostsListByUserId(Integer userId, Integer viewerId);
 
-    List<PostResponse> selectCollectionsPostList(Integer userId);
+    List<PostResponse> selectCollectionsPostList(Integer userId, Integer viewerId);
 }

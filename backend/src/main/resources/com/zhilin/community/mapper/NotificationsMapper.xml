@@ -77,7 +77,14 @@
           AND notify.action_type = 'like'
           AND notify.user_id = #{userId}
         <if test="targetType != null">
-            AND notify.target_type = #{targetType}
+            <choose>
+                <when test="targetType == 'comment'">
+                    AND notify.target_type IN ('comment', 'reply')
+                </when>
+                <otherwise>
+                    AND notify.target_type = #{targetType}
+                </otherwise>
+            </choose>
         </if>
         ORDER BY notify.create_time DESC
     </select>
@@ -115,6 +122,7 @@
         FROM notifications notify
         INNER JOIN declarations D ON D.declare_id = notify.target_id
         WHERE notify.action_type = 'system'
+          AND notify.user_id = #{userId}
         <if test="targetType != null">
             AND notify.target_type = #{targetType}
         </if>
@@ -150,6 +158,9 @@
             <when test="notifyType == 'system'">
                 AND action_type = 'system'
             </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
         </choose>
     </update>
 </mapper>

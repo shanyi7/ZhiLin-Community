@@ -22,6 +22,9 @@ public class UpdateForm {
     @Size(max = 255, message = "头像地址长度不能超过255个字符")
     private String avatarUrl;
 
+    @Size(max = 255, message = "封面地址长度不能超过255个字符")
+    private String coverUrl;
+
     @Pattern(regexp = "^(male|female|unknown)?$", message = "性别值不合法")
     private String gender;
 

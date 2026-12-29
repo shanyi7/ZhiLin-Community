@@ -9,9 +9,9 @@ import java.util.List;
 @Mapper
 public interface FollowsMapper {
 
-    List<FollowingData> getFollowingData(int userId);
+    List<FollowingData> getFollowingData(@Param("userId") int userId, @Param("viewerId") int viewerId);
 
-    List<FollowingData> getFansData(int userId);
+    List<FollowingData> getFansData(@Param("userId") int userId, @Param("viewerId") int viewerId);
 
     int addFollowData(int followerId, int followedId);
 

@@ -226,12 +226,14 @@ const fetchComments = async (postId) => {
       id: comment.commentId,
       author: comment.nickname,
       userId: comment.userId,
+      chatNumber: comment.chatNumber,
+      briefing: comment.briefing,
       avatar: comment.avatarUrl || defaultAvatar,
       followCount: comment.following,
       fansCount: comment.followers,
-      followed: comment.isFollowing,
+      followed: !!comment.isFollowing,
       time: new Date(comment.releaseDate).getTime(),
-      liked: comment.liked,
+      liked: !!comment.liked,
       replyCount: comment.replies,
       replies: []
     }))
@@ -249,40 +251,46 @@ const loadReplies = async (postId, commentId) => {
   if (!comment || comment.loadingReplies) return
   try {
     comment.loadingReplies = true
-    const { data } = await getReplies({ commentId, page: 1, pageSize: 10 })
+    const { data } = await getReplies({ commentId, page: 1, pageSize: 20 })
     const list = data?.list || []
-    const replyMap = new Map([...comment.replies, ...list].map((r) => [r.replyId, r]))
+    const replyMap = new Map(list.map((r) => [Number(r.replyId), r]))
     comment.replies = list.map((reply) => {
+      const parentIdNum = reply.parentReplyId ? Number(reply.parentReplyId) : null
       let parentReply = null
-      if (reply.parentReplyId) {
-        const original = replyMap.get(reply.parentReplyId)
+      if (parentIdNum) {
+        const original = replyMap.get(parentIdNum)
         if (original) {
           parentReply = {
             author: original.nickname,
             userId: original.userId,
+            chatNumber: original.chatNumber,
+            briefing: original.briefing,
             avatar: original.avatarUrl || defaultAvatar,
             followCount: original.following,
             fansCount: original.followers,
-            followed: original.isFollowing
+            followed: !!original.isFollowing
           }
         }
       }
       return {
         kind: 'reply',
-        id: reply.replyId,
+        id: Number(reply.replyId),
+        commentId,
         author: reply.nickname,
         userId: reply.userId,
+        chatNumber: reply.chatNumber,
+        briefing: reply.briefing,
         avatar: reply.avatarUrl || defaultAvatar,
         content: reply.content,
         followCount: reply.following,
         fansCount: reply.followers,
-        followed: reply.isFollowing,
+        followed: !!reply.isFollowing,
         time: new Date(reply.releaseDate).getTime(),
-        parentId: reply.parentReplyId,
+        parentId: parentIdNum,
         parentReply,
-        hasParentReply: !!reply.parentReplyId,
+        hasParentReply: Boolean(parentIdNum),
         likes: reply.likes,
-        liked: reply.liked,
+        liked: !!reply.liked,
         replyTo: parentReply?.author || null
       }
     })
@@ -320,14 +328,19 @@ const submitComment = async ({ postId, content }) => {
   }
 }
 
-const submitReply = async ({ postId, commentId, content }) => {
+const submitReply = async ({ postId, commentId, parentRelyId, content }) => {
   try {
-    await addReply({ postId, commentId, content })
-    await loadReplies(postId, commentId)
+    const payload = { postId, commentId, content }
+    if (parentRelyId) payload.parentRelyId = parentRelyId
+    await addReply(payload)
     const comment = followedPosts.value
       .find((p) => p.id === postId)
       ?.commentsList?.find((c) => c.id === commentId)
-    if (comment) comment.replyCount = (comment.replyCount || 0) + 1
+    if (comment) {
+      comment.repliesLoaded = false
+      await loadReplies(postId, commentId)
+      comment.replyCount = (comment.replyCount || 0) + 1
+    }
   } catch (err) {
     handleError(err, '回复发布失败')
   }
@@ -362,13 +375,13 @@ const handlePostStar = async (post) => {
   }
 }
 
-const handleCommentLike = async ({ postId, commentId }) => {
+const handleCommentLike = async ({ postId, commentId, kind }) => {
   try {
     const post = followedPosts.value.find((p) => p.id === postId)
-    const comment = findComment(post.commentsList, commentId)
+    const comment = findComment(post?.commentsList, commentId, kind)
     if (!comment) return
     const action = comment.liked ? 'unlike' : 'like'
-    const { data } = await toggleLike({ targetType: comment.kind, targetId: commentId, action })
+    const { data } = await toggleLike({ targetType: comment.kind || 'comment', targetId: Number(commentId), action })
     comment.liked = data.newStatus
     comment.likes = data.likeCount
   } catch (err) {
@@ -388,9 +401,9 @@ const toggleFollow = async (post) => {
       await followUser(post.userId)
       ElMessage.success('关注成功')
     }
-  } catch {
+  } catch (err) {
     post.followed = originalStatus
-    ElMessage.error('操作失败')
+    handleError(err, '操作失败')
   }
 }
 
@@ -414,7 +427,7 @@ const handleMessage = async (targetUserId) => {
       query: { sessionId: createRes.data }
     })
   } catch (error) {
-    ElMessage.error(error?.message || '发起私信失败')
+    handleError(error, '发起私信失败')
   }
 }
 
@@ -440,7 +453,7 @@ const handleDeletePost = async (post) => {
 
 const handleReport = () => {
   if (props.isGuest) return promptGuestLogin('举报')
-  ElMessage.success('举报已提交')
+  ElMessage.info('已记录您的反馈，举报工单流转功能将在后续版本开放')
 }
 
 const handleToggleReply = async (postId, commentId) => {
@@ -451,11 +464,13 @@ const handleToggleReply = async (postId, commentId) => {
   }
 }
 
-const findComment = (comments, targetId) => {
+const findComment = (comments, targetId, targetKind) => {
   for (const comment of comments || []) {
-    if (comment.id === targetId) return comment
+    if (String(comment.id) === String(targetId) && (!targetKind || comment.kind === targetKind)) {
+      return comment
+    }
     if (comment.replies?.length) {
-      const found = findComment(comment.replies, targetId)
+      const found = findComment(comment.replies, targetId, targetKind)
       if (found) return found
     }
   }
@@ -463,6 +478,7 @@ const findComment = (comments, targetId) => {
 }
 
 const handleError = (err, defaultMsg) => {
+  if (err?.isAxiosError || err?.message === 'NOT_LOGIN') return
   const msg = err?.response?.data?.msg || err?.message
   ElMessage.error(msg ? `${defaultMsg}: ${msg}` : defaultMsg)
 }

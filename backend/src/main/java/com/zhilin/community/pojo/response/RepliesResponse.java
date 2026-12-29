@@ -15,9 +15,11 @@ public class RepliesResponse {
     private String parentReplyId;
 
     private Integer userId;
+    private String chatNumber;
     private String nickname;
     private String avatarUrl;
     private String briefing;
     private Long following;
     private Long followers;
+    private Boolean isFollowing;
 }

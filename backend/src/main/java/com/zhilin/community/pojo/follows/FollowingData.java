@@ -5,6 +5,7 @@ import lombok.Data;
 @Data
 public class FollowingData {
     private Integer userId;
+    private String chatNumber;
     private String nickname;
     private String avatarUrl;
     private String briefing;

@@ -13,5 +13,10 @@ public class UserInfo {
     private String chatNumber;      //社区账号
     private String nickname;        //用户昵称
     private String avatarUrl;       //头像url
+    private String coverUrl;        //主页封面url
     private String role;            //用户角色
+
+    public UserInfo(Integer userId, String chatNumber, String nickname, String avatarUrl, String role) {
+        this(userId, chatNumber, nickname, avatarUrl, null, role);
+    }
 }

@@ -42,8 +42,8 @@ public class NotificationService {
         return notificationsMapper.selectNotifyCountByUserId(userId);
     }
 
-    public List<DeclareNotify> getDeclareNotify(String type) {
-        return notificationsMapper.selectDeclarationsByType(type);
+    public List<DeclareNotify> getDeclareNotify(int userId, String type) {
+        return notificationsMapper.selectDeclarationsByType(userId, type);
     }
 
     public PageInfo<Declaration> getAllDeclarations(String title, Integer pageNum, Integer pageSize) {

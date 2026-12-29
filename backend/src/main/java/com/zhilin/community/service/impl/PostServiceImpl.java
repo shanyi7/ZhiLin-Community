@@ -32,8 +32,8 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    public PostResponse selectPostById(Integer postId) {
-        return postMapper.selectPostById(postId);
+    public PostResponse selectPostById(Integer postId, Integer viewerId) {
+        return postMapper.selectPostByIdWithViewer(postId, viewerId);
     }
 
     @Override
@@ -52,13 +52,13 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    public List<PostResponse> selectPostsListByUserId(Integer userId) {
-        return postMapper.selectPostsListByUserId(userId);
+    public List<PostResponse> selectPostsListByUserId(Integer userId, Integer viewerId) {
+        return postMapper.selectPostsListByUserId(userId, viewerId);
     }
 
     @Override
-    public List<PostResponse> selectCollectionsPostList(Integer userId) {
-        return postMapper.selectCollectionsPostList(userId);
+    public List<PostResponse> selectCollectionsPostList(Integer userId, Integer viewerId) {
+        return postMapper.selectCollectionsPostList(userId, viewerId);
     }
 
 

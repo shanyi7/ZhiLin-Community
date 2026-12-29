@@ -24,6 +24,8 @@ public interface AdminMapper {
 
     int updateUserStatus(@Param("userId") Integer userId, @Param("status") String status);
 
+    int deleteOrphanLikesForUserContent(@Param("userId") Integer userId);
+
     int deleteUserNotifications(@Param("userId") Integer userId);
 
     int deleteUserLikes(@Param("userId") Integer userId);
@@ -44,6 +46,10 @@ public interface AdminMapper {
                                                   @Param("community") String community);
 
     int updateUserInfoByUserId(@Param("userId") Integer userId, @Param("req") AdminUserInfoUpdateRequest req);
+
+    int countOtherUserByEmail(@Param("email") String email, @Param("excludeUserId") Integer excludeUserId);
+
+    int countOtherUserByPhone(@Param("phone") String phone, @Param("excludeUserId") Integer excludeUserId);
 
     // ===== 公告管理 =====
     List<Declaration> selectDeclarations(@Param("title") String title, @Param("noticeType") String noticeType);
@@ -76,6 +82,14 @@ public interface AdminMapper {
     int deleteDeclarationNotifications(@Param("declareId") Integer declareId);
 
     // ===== 帖子管理 =====
+    int deletePostCascadeReplyLikes(@Param("postId") Integer postId);
+
+    int deletePostCascadeReplyNotifications(@Param("postId") Integer postId);
+
+    int deletePostCascadeCommentLikes(@Param("postId") Integer postId);
+
+    int deletePostCascadeCommentNotifications(@Param("postId") Integer postId);
+
     int deletePostLikes(@Param("postId") Integer postId);
 
     int deletePostNotifications(@Param("postId") Integer postId);
@@ -85,6 +99,10 @@ public interface AdminMapper {
     // ===== 评论与回复管理 =====
     Map<String, Object> selectCommentMeta(@Param("commentId") Integer commentId);
 
+    int deleteCommentChildReplyLikes(@Param("commentId") Integer commentId);
+
+    int deleteCommentChildReplyNotifications(@Param("commentId") Integer commentId);
+
     int deleteCommentLikes(@Param("commentId") Integer commentId);
 
     int deleteCommentNotifications(@Param("commentId") Integer commentId);
@@ -92,6 +110,12 @@ public interface AdminMapper {
     int deleteCommentById(@Param("commentId") Integer commentId);
 
     Map<String, Object> selectReplyMeta(@Param("replyId") Integer replyId);
+
+    int countDirectChildReplies(@Param("replyId") Integer replyId);
+
+    int deleteReplyChildLikes(@Param("replyId") Integer replyId);
+
+    int deleteReplyChildNotifications(@Param("replyId") Integer replyId);
 
     int deleteReplyLikes(@Param("replyId") Integer replyId);
 

@@ -15,6 +15,7 @@ public class CommentsResponse {
     private Integer replies;        //回复数
 
     private Integer userId;
+    private String chatNumber;
     private String nickname;
     private String avatarUrl;
     private String briefing;

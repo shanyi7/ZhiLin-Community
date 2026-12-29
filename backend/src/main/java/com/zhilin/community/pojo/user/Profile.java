@@ -9,8 +9,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Profile {
+    private Integer userId;         //用户ID
     private String nickname;        //昵称
     private String avatarUrl;       //头像URL
+    private String coverUrl;        //主页封面URL
     private String gender;          //性别
     private String briefing;        //简介
 }

@@ -119,6 +119,7 @@ CREATE TABLE `information` (
   `info_id` int NOT NULL AUTO_INCREMENT COMMENT '信息ID',
   `nickname` varchar(50) NOT NULL COMMENT '昵称',
   `avatar_url` varchar(255) DEFAULT '/default_avatar.png' COMMENT '头像路径',
+  `cover_url` varchar(255) DEFAULT NULL COMMENT '个人主页封面路径',
   `gender` enum('male','female','unknown') DEFAULT 'unknown' COMMENT '性别',
   `briefing` varchar(255) DEFAULT NULL COMMENT '简介',
   `following` int unsigned DEFAULT '0' COMMENT '关注数',
@@ -170,51 +171,24 @@ CREATE TABLE `likes` (
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `after_like_insert` AFTER INSERT ON `likes` FOR EACH ROW BEGIN
-
-    -- 处理帖子点赞
-
+CREATE TRIGGER `after_like_insert` AFTER INSERT ON `likes` FOR EACH ROW BEGIN
     IF NEW.target_type = 'post' THEN
-
-        UPDATE Information i
-
+        UPDATE information i
         JOIN posts p ON p.post_id = NEW.target_id
-
         SET i.likes = i.likes + 1
-
-        WHERE i.info_id = p.user_id;
-
-    
-
-    -- 处理评论点赞
-
+        WHERE i.user_id = p.user_id;
     ELSEIF NEW.target_type = 'comment' THEN
-
-        UPDATE Information i
-
+        UPDATE information i
         JOIN comments c ON c.comment_id = NEW.target_id
-
         SET i.likes = i.likes + 1
-
-        WHERE i.info_id = c.user_id;
-
-    
-
-    -- 处理回复点赞
-
+        WHERE i.user_id = c.user_id;
     ELSEIF NEW.target_type = 'reply' THEN
-
-        UPDATE Information i
-
+        UPDATE information i
         JOIN replies r ON r.reply_id = NEW.target_id
-
         SET i.likes = i.likes + 1
-
-        WHERE i.info_id = r.user_id;
-
+        WHERE i.user_id = r.user_id;
     END IF;
-
-END */;;
+END;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
@@ -229,51 +203,24 @@ DELIMITER ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `after_like_delete` AFTER DELETE ON `likes` FOR EACH ROW BEGIN
-
-    -- 处理帖子点赞取消
-
+CREATE TRIGGER `after_like_delete` AFTER DELETE ON `likes` FOR EACH ROW BEGIN
     IF OLD.target_type = 'post' THEN
-
-        UPDATE Information i
-
+        UPDATE information i
         JOIN posts p ON p.post_id = OLD.target_id
-
-        SET i.likes = i.likes - 1
-
-        WHERE i.info_id = p.user_id;
-
-    
-
-    -- 处理评论点赞取消
-
+        SET i.likes = GREATEST(0, CAST(i.likes AS SIGNED) - 1)
+        WHERE i.user_id = p.user_id;
     ELSEIF OLD.target_type = 'comment' THEN
-
-        UPDATE Information i
-
+        UPDATE information i
         JOIN comments c ON c.comment_id = OLD.target_id
-
-        SET i.likes = i.likes - 1
-
-        WHERE i.info_id = c.user_id;
-
-    
-
-    -- 处理回复点赞取消
-
+        SET i.likes = GREATEST(0, CAST(i.likes AS SIGNED) - 1)
+        WHERE i.user_id = c.user_id;
     ELSEIF OLD.target_type = 'reply' THEN
-
-        UPDATE Information i
-
+        UPDATE information i
         JOIN replies r ON r.reply_id = OLD.target_id
-
-        SET i.likes = i.likes - 1
-
-        WHERE i.info_id = r.user_id;
-
+        SET i.likes = GREATEST(0, CAST(i.likes AS SIGNED) - 1)
+        WHERE i.user_id = r.user_id;
     END IF;
-
-END */;;
+END;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
@@ -383,15 +330,11 @@ CREATE TABLE `stars` (
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `after_star_insert` AFTER INSERT ON `stars` FOR EACH ROW BEGIN
-
-    UPDATE Posts 
-
-    SET stars = stars + 1 
-
+CREATE TRIGGER `after_star_insert` AFTER INSERT ON `stars` FOR EACH ROW BEGIN
+    UPDATE posts
+    SET stars = stars + 1
     WHERE post_id = NEW.post_id;
-
-END */;;
+END;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
@@ -406,15 +349,11 @@ DELIMITER ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `after_star_delete` AFTER DELETE ON `stars` FOR EACH ROW BEGIN
-
-    UPDATE Posts 
-
-    SET stars = stars - 1 
-
+CREATE TRIGGER `after_star_delete` AFTER DELETE ON `stars` FOR EACH ROW BEGIN
+    UPDATE posts
+    SET stars = GREATEST(0, CAST(stars AS SIGNED) - 1)
     WHERE post_id = OLD.post_id;
-
-END */;;
+END;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;

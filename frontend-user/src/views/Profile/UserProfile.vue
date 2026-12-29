@@ -1,16 +1,30 @@
 <template>
   <div class="profile-page">
     <div v-loading="state.loading" class="profile-sheet">
-      <!-- 全幅定制光影封面图 -->
-      <div class="cover-banner">
-        <img :src="profileCoverImg" alt="" class="cover-img" />
+      <!-- 全幅个性化主页封面（本人悬停可切换精选封面或上传自定义图） -->
+      <div class="cover-banner" :class="{ editable: isOwnProfile }">
+        <img
+          :src="state.userInfo.coverUrl || profileCoverImg"
+          alt="主页封面"
+          class="cover-img"
+          @error="(e) => (e.target.src = profileCoverImg)"
+        />
+        <button
+          v-if="isOwnProfile"
+          type="button"
+          class="cover-edit-btn"
+          @click="showCoverPicker = true"
+        >
+          <ImagePlus :size="14" :stroke-width="2.1" />
+          <span>更换封面</span>
+        </button>
       </div>
 
       <div class="profile-head">
         <div
           class="avatar-wrap"
           :class="{ editable: isOwnProfile }"
-          @click="isOwnProfile && triggerFileInput()"
+          @click="isOwnProfile && (showAvatarPicker = true)"
         >
           <img
             :src="state.userInfo.avatarUrl || defaultAvatar"
@@ -21,15 +35,23 @@
           <div v-if="isOwnProfile" class="avatar-mask">
             <el-icon :size="18"><Camera /></el-icon>
           </div>
-          <input
-            v-if="isOwnProfile"
-            ref="fileInput"
-            type="file"
-            accept="image/*"
-            hidden
-            @change="handleFileSelect"
-          />
         </div>
+        <CoverPickerDialog
+          v-if="isOwnProfile"
+          v-model="showCoverPicker"
+          :chat-number="String(chatNumber)"
+          :current-cover-url="state.userInfo.coverUrl"
+          :avatar-url="state.userInfo.avatarUrl"
+          @updated="handleCoverUpdated"
+        />
+        <AvatarPickerDialog
+          v-if="isOwnProfile"
+          v-model="showAvatarPicker"
+          :chat-number="String(chatNumber)"
+          :current-avatar-url="state.userInfo.avatarUrl"
+          @updated="handleAvatarPresetUpdated"
+          @upload-file="handleLocalAvatarFile"
+        />
         <AvatarCropper
           v-if="isOwnProfile"
           v-model:dialogVisibleCropper="showCropper"
@@ -70,19 +92,19 @@
 
       <div class="tabs-wrap">
         <el-tabs :model-value="activeTab" @tab-click="handleTabClick">
-          <el-tab-pane label="资料" name="profile">
+          <el-tab-pane label="资料" name="profile" lazy>
             <UserProfileDetails />
           </el-tab-pane>
-          <el-tab-pane label="动态" name="posts">
+          <el-tab-pane label="动态" name="posts" lazy>
             <UserPosts />
           </el-tab-pane>
-          <el-tab-pane label="收藏" name="collections">
+          <el-tab-pane label="收藏" name="collections" lazy>
             <UserCollections />
           </el-tab-pane>
-          <el-tab-pane label="关注" name="following">
+          <el-tab-pane label="关注" name="following" lazy>
             <UserFollowing />
           </el-tab-pane>
-          <el-tab-pane label="粉丝" name="followers">
+          <el-tab-pane label="粉丝" name="followers" lazy>
             <UserFollowers />
           </el-tab-pane>
         </el-tabs>
@@ -92,10 +114,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { ref, reactive, onMounted, computed, watch, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Camera } from '@element-plus/icons-vue'
+import { ImagePlus } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
 import { getUserProfile, getUserStats, uploadImage, updateAvatar } from '@/api/user'
 import UserProfileDetails from './UserProfileDetails.vue'
@@ -103,6 +126,8 @@ import UserPosts from './UserPosts.vue'
 import UserFollowing from './UserFollowing.vue'
 import UserFollowers from './UserFollowers.vue'
 import UserCollections from './UserCollections.vue'
+import CoverPickerDialog from '@/components/profile/CoverPickerDialog.vue'
+import AvatarPickerDialog from '@/components/profile/AvatarPickerDialog.vue'
 import AvatarCropper from '@/components/cropper/AvatarCropper.vue'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
 import profileCoverImg from '@/assets/images/editorial/profile-cover.jpg'
@@ -115,19 +140,32 @@ const isOwnProfile = computed(
   () => String(chatNumber.value || '') === String(userStore.userInfo.chatNumber || '')
 )
 
+const showCoverPicker = ref(false)
+const showAvatarPicker = ref(false)
 const showCropper = ref(false)
 const selectedImage = ref(null)
-const fileInput = ref(null)
 
 const state = reactive({
+  profileUserId: null,
   userInfo: {
     nickname: '',
     briefing: '',
     gender: 'unknown',
-    avatarUrl: defaultAvatar
+    avatarUrl: defaultAvatar,
+    coverUrl: ''
   },
   stats: { following: 0, followers: 0, points: 0, likes: 0, views: 0 },
   loading: false
+})
+
+const profileUserId = computed(() =>
+  state.profileUserId || (isOwnProfile.value ? userStore.userInfo.userId : null)
+)
+
+provide('profileContext', {
+  userId: profileUserId,
+  chatNumber,
+  isOwnProfile
 })
 
 const activeTab = computed(() => {
@@ -138,23 +176,29 @@ const activeTab = computed(() => {
 const loadUserProfile = async () => {
   try {
     state.loading = true
+    state.profileUserId = isOwnProfile.value ? userStore.userInfo.userId : null
     const { data } = await getUserProfile(chatNumber.value)
     if (data) {
+      state.profileUserId = data.userId || (isOwnProfile.value ? userStore.userInfo.userId : null)
       state.userInfo = {
         nickname: data.nickname || chatNumber.value,
         briefing: data.briefing || '',
         gender: data.gender || 'unknown',
-        avatarUrl: data.avatarUrl || defaultAvatar
+        avatarUrl: data.avatarUrl || defaultAvatar,
+        coverUrl: data.coverUrl || ''
       }
-      if (String(chatNumber.value) === String(userStore.userInfo.chatNumber)) {
+      if (isOwnProfile.value) {
         userStore.updateProfile({
           nickname: state.userInfo.nickname,
-          avatarUrl: state.userInfo.avatarUrl
+          avatarUrl: state.userInfo.avatarUrl,
+          coverUrl: state.userInfo.coverUrl
         })
       }
     }
-  } catch {
-    ElMessage.error('加载用户资料失败')
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('加载用户资料失败')
+    }
   } finally {
     state.loading = false
   }
@@ -177,15 +221,17 @@ const loadUserStats = async () => {
   }
 }
 
-const triggerFileInput = () => fileInput.value?.click()
+const handleCoverUpdated = (newCoverUrl) => {
+  state.userInfo.coverUrl = newCoverUrl || ''
+  userStore.updateCover(newCoverUrl || '')
+}
 
-const handleFileSelect = (e) => {
-  const file = e.target.files?.[0]
-  if (!file) return
-  if (file.size > 10 * 1024 * 1024) return ElMessage.error('文件大小不能超过 10MB')
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    return ElMessage.error('仅支持 JPG / PNG / WEBP 格式')
-  }
+const handleAvatarPresetUpdated = (newAvatarUrl) => {
+  state.userInfo.avatarUrl = newAvatarUrl
+  userStore.updateAvatar(newAvatarUrl)
+}
+
+const handleLocalAvatarFile = (file) => {
   const reader = new FileReader()
   reader.onload = (evt) => {
     selectedImage.value = evt.target.result
@@ -203,8 +249,10 @@ const handleCropComplete = async (blob) => {
     state.userInfo.avatarUrl = newAvatarUrl
     userStore.updateAvatar(newAvatarUrl)
     ElMessage.success('头像已更新')
-  } catch {
-    ElMessage.error('头像更新失败')
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('头像更新失败')
+    }
   }
 }
 
@@ -264,8 +312,10 @@ onMounted(async () => {
 }
 
 .cover-banner {
-  height: 190px;
+  position: relative;
+  height: 204px;
   overflow: hidden;
+  background: var(--zl-bg-subtle);
 }
 
 .cover-img {
@@ -273,6 +323,38 @@ onMounted(async () => {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.cover-edit-btn {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  background: rgba(15, 23, 42, 0.48);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0.84;
+  transition: opacity 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+}
+
+.cover-banner:hover .cover-edit-btn,
+.cover-edit-btn:focus-visible {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.66);
+}
+
+.cover-edit-btn:hover {
+  transform: translateY(-1px);
 }
 
 .profile-head {

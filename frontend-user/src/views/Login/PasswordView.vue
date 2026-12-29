@@ -87,9 +87,9 @@ onMounted(() => {
 })
 
 const validatePassword = (_rule, value, callback) => {
-  const regex = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d\W_]{8,20}$/
+  const regex = /^(?=.*[A-Za-z])(?=.*\d)[\S]{8,20}$/
   if (!value) return callback(new Error('请输入新密码'))
-  if (!regex.test(value)) return callback(new Error('密码需为 8-20 位且同时包含字母和数字'))
+  if (!regex.test(value)) return callback(new Error('密码需为 8-20 位且同时包含字母和数字（不支持空格）'))
   callback()
 }
 

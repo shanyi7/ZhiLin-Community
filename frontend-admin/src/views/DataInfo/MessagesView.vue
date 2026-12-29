@@ -127,8 +127,10 @@ const fetchMessages = async () => {
       tableData.value = res.data.list
       pagination.total = res.data.total
     }
-  } catch {
-    ElMessage.error('获取私信审计记录失败')
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('获取私信审计记录失败')
+    }
   } finally {
     loading.value = false
   }
@@ -147,6 +149,7 @@ const handleReset = () => {
 
 const handleSizeChange = (val) => {
   pagination.pageSize = val
+  pagination.currentPage = 1
   fetchMessages()
 }
 

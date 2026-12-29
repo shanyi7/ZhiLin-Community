@@ -3,30 +3,36 @@
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.zhilin.community.mapper.FollowsMapper">
-    <select id="getFollowingData" resultType="FollowingData" parameterType="int">
-        SELECT U.user_id, I.nickname, I.avatar_url, I.briefing, I.following, I.followers,
-               IF(F2.follower_id IS NOT NULL, 'true', 'false') AS is_mutual,
-               'true' AS is_following
+    <select id="getFollowingData" resultType="FollowingData">
+        SELECT U.user_id, U.chat_number, I.nickname, I.avatar_url, I.briefing, I.following, I.followers,
+               IF(FV.follower_id IS NOT NULL AND FR.follower_id IS NOT NULL, 'true', 'false') AS is_mutual,
+               IF(FV.follower_id IS NOT NULL, 'true', 'false') AS is_following
         FROM userfollows F
         JOIN users U ON F.followed_id = U.user_id
         JOIN information I ON U.user_id = I.user_id
-        LEFT JOIN userfollows F2
-            ON F2.follower_id = F.followed_id
-            AND F2.followed_id = F.follower_id
+        LEFT JOIN userfollows FV
+            ON FV.follower_id = #{viewerId}
+            AND FV.followed_id = U.user_id
+        LEFT JOIN userfollows FR
+            ON FR.follower_id = U.user_id
+            AND FR.followed_id = #{viewerId}
         WHERE F.follower_id = #{userId}
         ORDER BY F.created_at DESC
     </select>
 
-    <select id="getFansData" resultType="FollowingData" parameterType="int">
-        SELECT U.user_id, I.nickname, I.avatar_url, I.briefing, I.following, I.followers,
-               IF(F2.follower_id IS NOT NULL, 'true', 'false') AS is_mutual,
-               IF(F2.follower_id IS NOT NULL, 'true', 'false') AS is_following
+    <select id="getFansData" resultType="FollowingData">
+        SELECT U.user_id, U.chat_number, I.nickname, I.avatar_url, I.briefing, I.following, I.followers,
+               IF(FV.follower_id IS NOT NULL AND FR.follower_id IS NOT NULL, 'true', 'false') AS is_mutual,
+               IF(FV.follower_id IS NOT NULL, 'true', 'false') AS is_following
         FROM userfollows F
         JOIN users U ON F.follower_id = U.user_id
         JOIN information I ON U.user_id = I.user_id
-        LEFT JOIN userfollows F2
-            ON F2.follower_id = F.followed_id
-            AND F2.followed_id = F.follower_id
+        LEFT JOIN userfollows FV
+            ON FV.follower_id = #{viewerId}
+            AND FV.followed_id = U.user_id
+        LEFT JOIN userfollows FR
+            ON FR.follower_id = U.user_id
+            AND FR.followed_id = #{viewerId}
         WHERE F.followed_id = #{userId}
         ORDER BY F.created_at DESC
     </select>
@@ -44,13 +50,13 @@
 
     <update id="updateFollowing">
         UPDATE information
-        SET following = GREATEST(0, following + #{delta})
+        SET following = GREATEST(0, CAST(following AS SIGNED) + #{delta})
         WHERE user_id = #{followerId}
     </update>
 
     <update id="updateFans">
         UPDATE information
-        SET followers = GREATEST(0, followers + #{delta})
+        SET followers = GREATEST(0, CAST(followers AS SIGNED) + #{delta})
         WHERE user_id = #{followedId}
     </update>
 </mapper>

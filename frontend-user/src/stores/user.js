@@ -8,6 +8,7 @@ export const useUserStore = defineStore('user', () => {
   const userInfo = ref({
     userId: null,
     avatarUrl: defaultAvatar,
+    coverUrl: '',
     chatNumber: '',
     nickname: '',
     briefing: '',
@@ -29,6 +30,7 @@ export const useUserStore = defineStore('user', () => {
         userInfo.value = {
           userId: parsed.userId || null,
           avatarUrl: parsed.avatarUrl || defaultAvatar,
+          coverUrl: parsed.coverUrl || '',
           chatNumber: parsed.chatNumber || '',
           nickname: parsed.nickname || '',
           briefing: parsed.briefing || '',
@@ -43,13 +45,16 @@ export const useUserStore = defineStore('user', () => {
   const syncProfile = async (force = false) => {
     const chatNumber = userInfo.value.chatNumber
     if (!token.value || !chatNumber) return
-    if (!force && userInfo.value.nickname && userInfo.value.nickname !== '未命名用户') return
+    if (!force && userInfo.value.nickname && userInfo.value.nickname !== '未命名用户' && userInfo.value.coverUrl !== undefined) {
+      // 始终同步一次以保持封面与最新资料一致
+    }
     try {
       const res = await getUserProfile(chatNumber)
       if (res?.code === 1 && res.data) {
         updateProfile({
           nickname: res.data.nickname || chatNumber,
           avatarUrl: res.data.avatarUrl || userInfo.value.avatarUrl || defaultAvatar,
+          coverUrl: res.data.coverUrl || '',
           briefing: res.data.briefing || ''
         })
       }
@@ -64,6 +69,7 @@ export const useUserStore = defineStore('user', () => {
     const normalized = {
       ...info,
       avatarUrl: info?.avatarUrl || defaultAvatar,
+      coverUrl: info?.coverUrl || '',
       nickname: info?.nickname || info?.chatNumber || ''
     }
     userInfo.value = normalized
@@ -72,10 +78,23 @@ export const useUserStore = defineStore('user', () => {
 
   const updateAvatar = (newUrl) => {
     if (!newUrl) return
-    userInfo.value.avatarUrl = `${newUrl}?t=${Date.now()}`
+    const sep = newUrl.includes('?') ? '&' : '?'
+    userInfo.value.avatarUrl = `${newUrl}${sep}t=${Date.now()}`
     try {
       const stored = JSON.parse(localStorage.getItem('userInfo') || '{}')
       stored.avatarUrl = newUrl
+      localStorage.setItem('userInfo', JSON.stringify(stored))
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const updateCover = (newUrl) => {
+    const normalized = newUrl || ''
+    userInfo.value.coverUrl = normalized
+    try {
+      const stored = JSON.parse(localStorage.getItem('userInfo') || '{}')
+      stored.coverUrl = normalized
       localStorage.setItem('userInfo', JSON.stringify(stored))
     } catch {
       // ignore storage errors
@@ -97,6 +116,7 @@ export const useUserStore = defineStore('user', () => {
     userInfo.value = {
       userId: null,
       avatarUrl: defaultAvatar,
+      coverUrl: '',
       chatNumber: '',
       nickname: '',
       briefing: '',
@@ -117,6 +137,7 @@ export const useUserStore = defineStore('user', () => {
     syncProfile,
     setAuth,
     updateAvatar,
+    updateCover,
     updateProfile,
     resetUser
   }

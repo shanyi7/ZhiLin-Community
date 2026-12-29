@@ -15,6 +15,7 @@ public class Information {
     private Integer infoId;
     private String nickname;
     private String avatarUrl;
+    private String coverUrl;
     private String gender;
     private String briefing;
     private Long following;
@@ -33,8 +34,12 @@ public class Information {
 
     public Profile getProfile() {
         Profile profile = new Profile();
+        if (userId != null) {
+            profile.setUserId(userId.getUserId());
+        }
         profile.setNickname(nickname);
         profile.setAvatarUrl(avatarUrl);
+        profile.setCoverUrl(coverUrl);
         profile.setGender(gender);
         profile.setBriefing(briefing);
         return profile;

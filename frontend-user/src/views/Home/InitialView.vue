@@ -87,12 +87,10 @@ import LeftNavRail from '@/components/common/LeftNavRail.vue'
 import PostInput from '@/components/posts/PostInput.vue'
 import PostList from '@/components/posts/PostList.vue'
 import CommunitySidebar from '@/components/common/CommunitySidebar.vue'
-import { useUserStore } from '@/stores/user'
 import { getHotPosts, getAllPosts, getFollowedPosts, formatPost } from '@/api/post'
 
 const route = useRoute()
 const router = useRouter()
-const userStore = useUserStore()
 
 const tabs = [
   { name: 'hot', label: '热门', routeName: 'HotPosts' },
@@ -150,7 +148,6 @@ const fetchFeed = async (reset = true) => {
       res = await getAllPosts({ pageNum: page.value, pageSize })
     } else {
       res = await getHotPosts({
-        userId: userStore.userInfo.userId,
         page: page.value,
         pageSize
       })

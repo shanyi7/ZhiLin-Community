@@ -11,9 +11,13 @@ import com.zhilin.community.pojo.database.User;
 import com.zhilin.community.security.TokenRevocationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,8 +44,7 @@ public class AdminService {
         vo.setTotalMessages(adminMapper.countMessages());
         vo.setTotalDeclarations(adminMapper.countDeclarations());
 
-        Set<String> onlineKeys = redisTemplate.keys("presence:user:*");
-        vo.setOnlineUsers(onlineKeys != null ? onlineKeys.size() : 0L);
+        vo.setOnlineUsers(countOnlineUsersByScan());
 
         // 构造近7天完整日期序列
         Map<String, Long> userMap = toDayCountMap(adminMapper.selectDailyUserCounts(6));
@@ -65,6 +68,26 @@ public class AdminService {
         vo.setTopAuthors(adminMapper.selectTopAuthors(5));
         vo.setRecentPosts(adminMapper.selectRecentPosts(5));
         return vo;
+    }
+
+    private long countOnlineUsersByScan() {
+        try {
+            Long count = redisTemplate.execute((RedisCallback<Long>) connection -> {
+                long total = 0L;
+                ScanOptions options = ScanOptions.scanOptions().match("presence:user:*").count(200).build();
+                try (Cursor<byte[]> cursor = connection.keyCommands().scan(options)) {
+                    while (cursor.hasNext()) {
+                        cursor.next();
+                        total++;
+                    }
+                }
+                return total;
+            });
+            return count != null ? count : 0L;
+        } catch (Exception e) {
+            log.warn("SCAN 统计在线人数失败: {}", e.getMessage());
+            return 0L;
+        }
     }
 
     private Map<String, Long> toDayCountMap(List<Map<String, Object>> rows) {
@@ -121,7 +144,8 @@ public class AdminService {
         if ("admin".equals(target.getRole())) {
             throw new BusinessException("FORBIDDEN_ADMIN", "不允许删除管理员账号");
         }
-        // 按外键依赖顺序清理关联数据
+        // 清理该用户被删帖子/评论/回复关联的孤儿点赞与通知，并按外键依赖顺序清理关联数据
+        adminMapper.deleteOrphanLikesForUserContent(targetUserId);
         adminMapper.deleteUserNotifications(targetUserId);
         adminMapper.deleteUserLikes(targetUserId);
         adminMapper.deleteUserChatMessages(targetUserId);
@@ -146,6 +170,23 @@ public class AdminService {
         User target = userMapper.getUserByID(targetUserId);
         if (target == null) {
             throw new BusinessException("NOT_FOUND", "目标用户不存在");
+        }
+        if (request.getGender() != null && request.getGender().isBlank()) {
+            request.setGender(null);
+        }
+        if (StringUtils.hasText(request.getEmail())) {
+            String email = request.getEmail().trim();
+            request.setEmail(email);
+            if (adminMapper.countOtherUserByEmail(email, targetUserId) > 0) {
+                throw new BusinessException("DUPLICATE_EMAIL", "该邮箱已被其他用户占用");
+            }
+        }
+        if (StringUtils.hasText(request.getPhoneNumber())) {
+            String phone = request.getPhoneNumber().trim();
+            request.setPhoneNumber(phone);
+            if (adminMapper.countOtherUserByPhone(phone, targetUserId) > 0) {
+                throw new BusinessException("DUPLICATE_PHONE", "该手机号已被其他用户占用");
+            }
         }
         int updated = adminMapper.updateUserInfoByUserId(targetUserId, request);
         if (updated == 0) {
@@ -192,6 +233,11 @@ public class AdminService {
 
     @Transactional
     public void deletePost(Integer postId) {
+        // 先清理该帖子下所有评论与回复的点赞/通知，防止外键级联删除留下孤儿记录
+        adminMapper.deletePostCascadeReplyLikes(postId);
+        adminMapper.deletePostCascadeReplyNotifications(postId);
+        adminMapper.deletePostCascadeCommentLikes(postId);
+        adminMapper.deletePostCascadeCommentNotifications(postId);
         adminMapper.deletePostLikes(postId);
         adminMapper.deletePostNotifications(postId);
         int deleted = adminMapper.deletePostById(postId);
@@ -204,6 +250,10 @@ public class AdminService {
     public int batchDeletePosts(List<Integer> postIds) {
         int count = 0;
         for (Integer postId : postIds) {
+            adminMapper.deletePostCascadeReplyLikes(postId);
+            adminMapper.deletePostCascadeReplyNotifications(postId);
+            adminMapper.deletePostCascadeCommentLikes(postId);
+            adminMapper.deletePostCascadeCommentNotifications(postId);
             adminMapper.deletePostLikes(postId);
             adminMapper.deletePostNotifications(postId);
             count += adminMapper.deletePostById(postId);
@@ -220,6 +270,8 @@ public class AdminService {
             }
             Integer postId = ((Number) meta.get("postId")).intValue();
             int repliesCount = meta.get("repliesCount") instanceof Number n ? n.intValue() : 0;
+            adminMapper.deleteCommentChildReplyLikes(originId);
+            adminMapper.deleteCommentChildReplyNotifications(originId);
             adminMapper.deleteCommentLikes(originId);
             adminMapper.deleteCommentNotifications(originId);
             int deleted = adminMapper.deleteCommentById(originId);
@@ -233,12 +285,16 @@ public class AdminService {
             }
             Integer postId = ((Number) meta.get("postId")).intValue();
             Integer parentCommentId = ((Number) meta.get("parentCommentId")).intValue();
+            int childCount = adminMapper.countDirectChildReplies(originId);
+            adminMapper.deleteReplyChildLikes(originId);
+            adminMapper.deleteReplyChildNotifications(originId);
             adminMapper.deleteReplyLikes(originId);
             adminMapper.deleteReplyNotifications(originId);
             int deleted = adminMapper.deleteReplyById(originId);
             if (deleted > 0) {
-                adminMapper.decrementCommentReplies(parentCommentId, 1);
-                adminMapper.decrementPostComments(postId, 1);
+                int totalRemoved = 1 + Math.max(0, childCount);
+                adminMapper.decrementCommentReplies(parentCommentId, totalRemoved);
+                adminMapper.decrementPostComments(postId, totalRemoved);
             }
         } else {
             throw new BusinessException("INVALID_KIND", "不支持的发言类型: " + kind);

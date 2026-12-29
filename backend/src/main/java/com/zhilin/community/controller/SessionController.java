@@ -7,7 +7,9 @@ import com.zhilin.community.pojo.session.SessionCreateRequest;
 import com.zhilin.community.security.AuthUser;
 import com.zhilin.community.security.CurrentUser;
 import com.zhilin.community.service.ChatSessionService;
+import com.zhilin.community.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
@@ -17,6 +19,7 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class SessionController {
     private final ChatSessionService sessionService;
+    private final UserService userService;
 
     @GetMapping
     public Result getSessions(
@@ -45,17 +48,27 @@ public class SessionController {
         if (userId.equals(contactId)) {
             return Result.error("不能与自己创建会话");
         }
+        if (userService.getUserByID(contactId) == null) {
+            return Result.error("目标联系人不存在");
+        }
 
         String sessionId = userId + "_" + contactId;
         ChatSession existSession = sessionService.selectChatSession(sessionId);
         if (existSession != null) {
             return Result.success(sessionId);
         }
-        buildSession(userId, contactId, sessionId);
+        try {
+            buildSession(userId, contactId, sessionId);
+        } catch (DuplicateKeyException ignored) {
+            // 并发创建幂等容错
+        }
 
         String receiverSessionId = contactId + "_" + userId;
         if (sessionService.selectChatSession(receiverSessionId) == null) {
-            buildSession(contactId, userId, receiverSessionId);
+            try {
+                buildSession(contactId, userId, receiverSessionId);
+            } catch (DuplicateKeyException ignored) {
+            }
         }
         return Result.success(sessionId);
     }

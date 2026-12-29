@@ -1,6 +1,7 @@
 <template>
     <div class="avatar-cropper-container">
-        <el-dialog title="头像裁剪" :model-value="dialogVisibleCropper" width="800px" @closed="handleClose">
+        <el-dialog title="头像裁剪" :model-value="dialogVisibleCropper" width="min(760px, 92vw)"
+            @update:model-value="handleClose" @closed="handleClose">
             <div class="cropper-wrapper">
                 <div class="main-content">
                     <!-- 左侧裁剪区 -->
@@ -32,11 +33,17 @@
                         <el-upload action="#" :show-file-list="false" :before-upload="handleFile">
                             <el-button type="primary" size="small">选择图片</el-button>
                         </el-upload>
-                        <el-button size="small" @click="rotate(-90)">↺ 左旋转</el-button>
-                        <el-button size="small" @click="rotate(90)">↻ 右旋转</el-button>
+                        <el-button size="small" @click="rotate(-90)">
+                            <RotateCcw :size="14" :stroke-width="2" style="margin-right: 4px;" />
+                            左旋转
+                        </el-button>
+                        <el-button size="small" @click="rotate(90)">
+                            <RotateCw :size="14" :stroke-width="2" style="margin-right: 4px;" />
+                            右旋转
+                        </el-button>
                     </div>
                     <div class="right-controls">
-                        <el-button type="success" size="small" @click="confirm">确认裁剪</el-button>
+                        <el-button type="success" size="small" :disabled="!image" @click="confirm">确认裁剪</el-button>
                     </div>
                 </div>
             </div>
@@ -45,20 +52,19 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick } from 'vue'
-import { ElMessage } from "element-plus";
+import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
+import { ElMessage } from 'element-plus'
+import { RotateCcw, RotateCw } from 'lucide-vue-next'
 
 const props = defineProps({
     dialogVisibleCropper: Boolean,
     initialImage: String
 })
-const emit = defineEmits(['update:dialogVisibleCropper', 'cropped'])
+const emit = defineEmits(['update:dialogVisibleCropper', 'confirm'])
 
-// Canvas 引用
 const canvas = ref(null)
 const previewCanvas = ref(null)
 
-// 状态管理
 const image = ref(null)
 const scale = ref(1)
 const rotation = ref(0)
@@ -67,76 +73,79 @@ const isDragging = ref(false)
 const startPos = ref({ x: 0, y: 0 })
 const cropSize = 350
 
-// 初始化 Canvas
 const initCanvas = () => {
+    if (!canvas.value || !previewCanvas.value) return false
+    canvas.value.width = 500
+    canvas.value.height = 400
+    previewCanvas.value.width = cropSize
+    previewCanvas.value.height = cropSize
     const ctx = canvas.value.getContext('2d')
     ctx.imageSmoothingEnabled = true
+    return true
 }
 
-watch(() => props.initialImage, (newVal) => {
-    if (newVal) {
-        loadImage(newVal)
-    }
-})
-
-// 图片处理
-const handleFile = file => {
-    const reader = new FileReader()
-    reader.onload = e => loadImage(e.target.result)
-    reader.readAsDataURL(file)
-    return false
-}
-
-const loadImage = url => {
+const loadImage = (url) => {
+    if (!url) return
     const img = new Image()
+    img.crossOrigin = 'anonymous'
     img.onload = () => {
         image.value = img
         resetTransform()
-        draw()
+        nextTick(() => {
+            if (canvas.value && previewCanvas.value) {
+                draw()
+            }
+        })
     }
     img.src = url
 }
 
-// 变换操作
+watch(() => props.initialImage, (newVal) => {
+    if (newVal && props.dialogVisibleCropper) {
+        loadImage(newVal)
+    }
+})
+
+const handleFile = (file) => {
+    const reader = new FileReader()
+    reader.onload = (e) => loadImage(e.target.result)
+    reader.readAsDataURL(file)
+    return false
+}
+
 const resetTransform = () => {
     scale.value = 1
     rotation.value = 0
     position.value = { x: 0, y: 0 }
 }
 
-const rotate = angle => {
+const rotate = (angle) => {
     rotation.value += angle
     draw()
 }
 
-// 绘制逻辑
 const draw = () => {
-    if (!image.value) return
+    if (!image.value || !canvas.value || !previewCanvas.value) return
 
     const ctx = canvas.value.getContext('2d')
     ctx.clearRect(0, 0, canvas.value.width, canvas.value.height)
 
-    // 使用变换矩阵绘制
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.translate(
         position.value.x + canvas.value.width / 2,
         position.value.y + canvas.value.height / 2
     )
-    ctx.rotate(rotation.value * Math.PI / 180)
+    ctx.rotate((rotation.value * Math.PI) / 180)
     ctx.scale(scale.value, scale.value)
-    ctx.drawImage(
-        image.value,
-        -image.value.width / 2,
-        -image.value.height / 2
-    )
+    ctx.drawImage(image.value, -image.value.width / 2, -image.value.height / 2)
     ctx.restore()
 
-    updatePreview() // 确保每次绘制后更新预览
+    updatePreview()
 }
 
-// 预览更新
 const updatePreview = () => {
+    if (!canvas.value || !previewCanvas.value) return
     const sourceCtx = canvas.value.getContext('2d')
     const destCtx = previewCanvas.value.getContext('2d')
 
@@ -152,16 +161,21 @@ const updatePreview = () => {
     destCtx.putImageData(cropData, 0, 0)
 }
 
-// 交互事件
-const startDrag = e => {
+const endDrag = () => {
+    isDragging.value = false
+    window.removeEventListener('mouseup', endDrag)
+}
+
+const startDrag = (e) => {
     isDragging.value = true
     startPos.value = {
         x: e.clientX - position.value.x,
         y: e.clientY - position.value.y
     }
+    window.addEventListener('mouseup', endDrag)
 }
 
-const doDrag = e => {
+const doDrag = (e) => {
     if (!isDragging.value) return
     position.value = {
         x: e.clientX - startPos.value.x,
@@ -170,51 +184,49 @@ const doDrag = e => {
     draw()
 }
 
-const endDrag = () => isDragging.value = false
-
-const handleWheel = e => {
+const handleWheel = (e) => {
     e.preventDefault()
     const delta = e.deltaY > 0 ? 0.9 : 1.1
     scale.value = Math.min(Math.max(scale.value * delta, 0.5), 3)
     draw()
 }
 
-// 确认裁剪
 const confirm = () => {
     if (!previewCanvas.value) {
-        console.error("预览 Canvas 未初始化")
+        ElMessage.error('预览画布未就绪')
         return
     }
 
-    previewCanvas.value.toBlob(blob => {
+    previewCanvas.value.toBlob((blob) => {
         if (!blob) {
-            ElMessage.error("生成图片失败，请重试")
+            ElMessage.error('生成图片失败，请重试')
             return
         }
         emit('confirm', blob)
         emit('update:dialogVisibleCropper', false)
-    }, 'image/png', 0.92) // 添加质量参数
+    }, 'image/png', 0.92)
 }
 
-// 关闭处理
 const handleClose = () => {
+    endDrag()
     image.value = null
-    // selectedImage.value = null
-    // fileInput.value.value = ''
-    emit('update:dialogVisibleCropper', false)
+    if (props.dialogVisibleCropper) {
+        emit('update:dialogVisibleCropper', false)
+    }
 }
 
-// 响应式调整
-watch(() => props.dialogVisibleCropper, visible => {
+watch(() => props.dialogVisibleCropper, (visible) => {
     if (visible) {
         nextTick(() => {
-            canvas.value.width = 500
-            canvas.value.height = 400
-            previewCanvas.value.width = cropSize
-            previewCanvas.value.height = cropSize
-            initCanvas()
+            if (initCanvas() && props.initialImage) {
+                loadImage(props.initialImage)
+            }
         })
     }
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('mouseup', endDrag)
 })
 </script>
 

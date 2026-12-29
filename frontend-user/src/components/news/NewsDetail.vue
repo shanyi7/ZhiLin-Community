@@ -31,7 +31,7 @@
                             @click="toggleLike">
                             <el-icon>
                                 <CircleCheck v-if="newsDetail.liked" />
-                                <Like v-else />
+                                <Pointer v-else />
                             </el-icon>
                             {{ newsDetail.likes }} 赞
                         </span>
@@ -65,7 +65,10 @@
 
                 <!-- 相关推荐 -->
                 <div class="related-news">
-                    <h3>📰 相关推荐</h3>
+                    <h3 class="related-title">
+                        <el-icon><Reading /></el-icon>
+                        <span>相关推荐</span>
+                    </h3>
                     <el-card v-for="item in relatedNews" :key="item.id" shadow="hover" class="related-item"
                         @click="viewDetail(item.id)">
                         <div class="related-content">
@@ -91,9 +94,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowLeft, View, CircleCheck, Pointer, Picture, Reading } from '@element-plus/icons-vue'
 import DOMPurify from 'dompurify'
 
 const route = useRoute()
@@ -174,7 +178,11 @@ const toggleLike = async () => {
 
 // 返回操作
 const goBack = () => {
-    router.go(-1) // 或指定路由 router.push('/hub/news')
+    router.go(-1)
+}
+
+const viewDetail = (id) => {
+    router.push(`/hub/news/${id}`)
 }
 
 const formatTime = (timestamp) => {
@@ -223,6 +231,13 @@ const formatTime = (timestamp) => {
         day: '2-digit'
     }).replace(/\//g, '-')
 }
+
+watch(() => route.params.id, (newsId) => {
+    if (newsId) {
+        fetchNewsDetail(newsId)
+        fetchRelatedNews()
+    }
+})
 
 onMounted(() => {
     const newsId = route.params.id
@@ -321,6 +336,9 @@ onMounted(() => {
         font-size: 20px;
         color: #1a2b3c;
         margin-bottom: 20px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
     }
 
     .related-item {

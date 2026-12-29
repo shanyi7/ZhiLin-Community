@@ -45,8 +45,8 @@ public class NotificationController {
     }
 
     @GetMapping("/system")
-    public Result getSystemNotify() {
-        List<DeclareNotify> notifyList = notificationService.getDeclareNotify(null);
+    public Result getSystemNotify(@CurrentUser AuthUser currentUser) {
+        List<DeclareNotify> notifyList = notificationService.getDeclareNotify(currentUser.userId(), null);
         return Result.success(notifyList);
     }
 

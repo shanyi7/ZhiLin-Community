@@ -2,32 +2,37 @@
     <div class="user-grid">
         <el-card v-for="user in list" :key="user.userId" class="mini-card" shadow="hover">
             <div class="user-content">
-                <router-link to="/profile" class="avatar-link">
-                    <el-popover placement="top-start" content="用户信息" rigger="hover" :width="280"
+                <router-link :to="profileLink(user)" class="avatar-link">
+                    <el-popover placement="top-start" trigger="hover" :width="280"
                         popper-class="user-card-popover">
                         <template #reference>
-                            <el-avatar :size="50" :src="user.avatarUrl" />
+                            <el-avatar :size="50" :src="user.avatarUrl || defaultAvatar" @error="() => false">
+                                <img :src="defaultAvatar" alt="头像" />
+                            </el-avatar>
                         </template>
                         <div class="user-card">
                             <div class="card-header">
-                                <img :src="user.avatarUrl" class="card-avatar" />
+                                <img :src="user.avatarUrl || defaultAvatar" class="card-avatar" alt="头像"
+                                    @error="(e) => (e.target.src = defaultAvatar)" />
                                 <div class="card-meta">
                                     <h4 class="username">{{ user.nickname }}</h4>
                                     <span class="follow-count">{{ user.following || 0 }} 关注</span>
-                                    <span class="fans-count">{{ user.followers || 0 }}粉丝</span>
+                                    <span class="fans-count">{{ user.followers || 0 }} 粉丝</span>
                                 </div>
                             </div>
 
                             <div class="card-actions">
                                 <el-button size="default" :type="user.isFollowing ? 'info' : 'primary'"
+                                    :disabled="user.userId === currentUserId"
                                     @click="emitFollowAction(user)">
                                     <el-icon style="margin-right: 8px;">
                                         <Check v-if="user.isFollowing" />
                                         <Plus v-else />
                                     </el-icon>
-                                    {{ user.isFollowing ? '已关注' : '关注' }}
+                                    {{ user.userId === currentUserId ? '我自己' : (user.isFollowing ? '已关注' : '关注') }}
                                 </el-button>
-                                <el-button size="default" :loading="user.chatLoading" @click="handleMessage(user)">
+                                <el-button size="default" :disabled="user.userId === currentUserId"
+                                    :loading="user.chatLoading" @click="handleMessage(user)">
                                     <el-icon style="margin-right: 8px;">
                                         <Promotion />
                                     </el-icon>私信
@@ -38,13 +43,15 @@
                 </router-link>
 
                 <div class="user-info">
-                    <div class="nickname">{{ user.nickname }}</div>
+                    <router-link :to="profileLink(user)" class="nickname-link">
+                        <div class="nickname">{{ user.nickname }}</div>
+                    </router-link>
                     <div class="bio">{{ user.briefing }}</div>
                 </div>
 
                 <div class="action-btn">
-                    <el-button v-if="type === 'following'" :type="getFollowersBtnType(user)" :loading="user.loading"
-                        @click="emitFollowAction(user)" round>
+                    <el-button v-if="user.userId !== currentUserId" :type="getFollowersBtnType(user)"
+                        :loading="user.loading" @click="emitFollowAction(user)" round>
                         <el-icon style="margin-right: 8px;">
                             <Switch v-if="user.isMutual" />
                             <Check v-else-if="user.isFollowing" />
@@ -52,17 +59,7 @@
                         </el-icon>
                         {{ getFollowersBtnText(user) }}
                     </el-button>
-
-                    <!-- 粉丝列表三种状态 -->
-                    <el-button v-if="type === 'followers'" :type="getFollowersBtnType(user)" :loading="user.loading"
-                        @click="emitFollowAction(user)" round>
-                        <el-icon style="margin-right: 8px;">
-                            <Switch v-if="user.isMutual" />
-                            <Check v-else-if="user.isFollowing" />
-                            <Plus v-else />
-                        </el-icon>
-                        {{ getFollowersBtnText(user) }}
-                    </el-button>
+                    <el-tag v-else type="info" effect="plain" round>我自己</el-tag>
                 </div>
             </div>
         </el-card>
@@ -70,28 +67,37 @@
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router'
-import axios from '@/services/axios'
-import { ElMessage } from 'element-plus';
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Check, Plus, Promotion, Switch } from '@element-plus/icons-vue'
+import { useUserStore } from '@/stores/user'
+import { getSessionUser } from '@/api/user'
+import { checkSession, createSession } from '@/api/chat'
+import defaultAvatar from '@/assets/images/avatar/default.jpg'
+
 defineProps({
     list: Array,
     type: {
         type: String,
-        validator: value => ['following', 'followers'].includes(value)
+        validator: (value) => ['following', 'followers'].includes(value)
     }
 })
 
-const router = useRouter();
-const userInfo = JSON.parse(localStorage.getItem('userInfo'))
-const currentUserId = userInfo.userId;
-// const chatNumber = userInfo.chatNumber;
-// 粉丝列表按钮类型
+const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
+const currentUserId = computed(() => userStore.userInfo.userId)
+const currentChatNumber = computed(() => userStore.userInfo.chatNumber)
+
+const profileLink = (user) =>
+    user?.chatNumber ? `/hub/profile/${user.chatNumber}` : route.fullPath
+
 const getFollowersBtnType = (user) => {
     if (user.isMutual) return 'info'
     return user.isFollowing ? 'default' : 'primary'
 }
 
-// 粉丝列表按钮文字
 const getFollowersBtnText = (user) => {
     if (user.isMutual) return '互相关注'
     return user.isFollowing ? '已关注' : '关注'
@@ -100,84 +106,46 @@ const getFollowersBtnText = (user) => {
 const emit = defineEmits(['follow-action'])
 
 const emitFollowAction = (user) => {
-    if (user.loading) return
-
-    let action = 'follow'
-    action = user.isFollowing ? 'unfollow' : 'follow'
+    if (user.loading || user.userId === currentUserId.value) return
+    const action = user.isFollowing ? 'unfollow' : 'follow'
     emit('follow-action', {
         userId: user.userId,
-        action: action
+        action
     })
 }
+
 const handleMessage = async (user) => {
+    if (user.userId === currentUserId.value) {
+        return ElMessage.info('不能给自己发私信')
+    }
     try {
         user.chatLoading = true
-        const existingSession = await checkExistingSession(user.userId)
-        if (existingSession) {
+        const checkRes = await checkSession(user.userId)
+        if (checkRes?.data?.id) {
             return router.push({
                 name: 'Whisper',
-                query: { sessionId: existingSession.id }
+                params: { chatNumber: currentChatNumber.value },
+                query: { sessionId: checkRes.data.id }
             })
         }
 
-        const newSession = await createNewChatSession(user)
+        await getSessionUser(user.userId)
+        const createRes = await createSession(user.userId)
         router.push({
             name: 'Whisper',
-            params: { chatNumber: JSON.parse(localStorage.getItem('userInfo') || '{}').chatNumber },
-            query: { sessionId: newSession.id }
-        });
+            params: { chatNumber: currentChatNumber.value },
+            query: { sessionId: createRes.data }
+        })
     } catch (error) {
         console.error('私信操作失败:', error)
-        ElMessage.error(error.message || '私信功能暂时不可用')
+        if (!error?.isAxiosError && error?.message !== 'NOT_LOGIN') {
+            ElMessage.error(error?.message || '私信功能暂时不可用')
+        }
     } finally {
         user.chatLoading = false
     }
 }
-// 检查是否存在已有会话
-const checkExistingSession = async (userId) => {
-    try {
-        const { data: sessionRes } = await axios.get('/chat/sessions/check', {
-            params: { userId: currentUserId, contactId: userId }
-        })
-        return sessionRes || null
-    } catch (error) {
-        console.error('检查会话失败:', error)
-        return null
-    }
-}
-// 通用会话创建方法
-const createNewChatSession = async (user) => {
-    try {
-        const targetUserId = typeof user === 'object' ? user.userId : user
-        // 获取用户详细信息
-        const { data: userData } = await axios.get('/user/session', {
-            params: { targetUserId }
-        })
-        // 创建新会话
-        const { data: sessionData } = await axios.post('/chat/sessions/create', {
-            userId: currentUserId,
-            contactId: targetUserId
-        })
-        // 构建会话对象
-        const newSession = {
-            id: sessionData,
-            contactId: targetUserId,
-            contactNickname: userData.nickname,
-            contactAvatarUrl: userData.avatarUrl,
-            contactAccount: userData.chatNumber,
-            lastMessage: '',
-            lastActiveTime: new Date().toISOString(),
-            unreadCount: 0,
-            messages: []
-        }
-        return newSession
-    } catch (error) {
-        console.error('会话创建失败:', error)
-        throw error
-    }
-}
 </script>
-
 
 <style scoped>
 .user-grid {
@@ -189,10 +157,6 @@ const createNewChatSession = async (user) => {
 .mini-card {
     transition: transform 0.2s;
 }
-
-/* .mini-card:hover {
-    transform: translateY(-3px);
-} */
 
 .el-card {
     height: 100%;
@@ -207,19 +171,11 @@ const createNewChatSession = async (user) => {
 .avatar-link {
     display: block;
     margin: 0 auto 15px;
+    text-decoration: none;
 }
 
-.user-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    margin-right: 12px;
-}
-
-.user-card-popover {
-    padding: 16px !important;
-    border-radius: 8px !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+.nickname-link {
+    text-decoration: none;
 }
 
 .user-card {
@@ -232,8 +188,10 @@ const createNewChatSession = async (user) => {
             width: 56px;
             height: 56px;
             border-radius: 50%;
+            object-fit: cover;
             margin-right: 12px;
             border: 2px solid #f0f0f0;
+            flex-shrink: 0;
         }
 
         .username {
@@ -252,7 +210,6 @@ const createNewChatSession = async (user) => {
             font-size: 12px;
             color: #8590a6;
         }
-
     }
 
     .card-actions {
@@ -267,7 +224,6 @@ const createNewChatSession = async (user) => {
     }
 }
 
-
 .user-info {
     margin-bottom: 15px;
 }
@@ -279,6 +235,10 @@ const createNewChatSession = async (user) => {
     color: #333;
 }
 
+.nickname-link:hover .nickname {
+    color: var(--zl-blue);
+}
+
 .bio {
     font-size: 12px;
     color: #666;
@@ -287,23 +247,14 @@ const createNewChatSession = async (user) => {
     overflow: hidden;
     text-overflow: ellipsis;
     display: -webkit-box;
-    -line-clamp: 2;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
 }
 
 .action-btn {
     margin-top: 10px;
 }
-
-/* .el-button--default {
-    background-color: #f5f5f5;
-    border-color: #e0e0e0;
-    color: #666;
-}
-
-.el-button--default:hover {
-    background-color: #eee;
-} */
 
 .el-button {
     width: 100px;

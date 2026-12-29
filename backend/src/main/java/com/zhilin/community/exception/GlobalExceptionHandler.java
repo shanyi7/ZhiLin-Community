@@ -5,14 +5,18 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
@@ -21,9 +25,12 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
-    public Result handleBusinessException(BusinessException ex) {
+    public ResponseEntity<Result> handleBusinessException(BusinessException ex) {
         log.warn("业务异常 [{}]: {}", ex.getErrorCode(), ex.getErrorMessage());
-        return Result.error(ex.getErrorMessage());
+        if ("NOT_LOGIN".equals(ex.getErrorCode())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error("NOT_LOGIN"));
+        }
+        return ResponseEntity.ok(Result.error(ex.getErrorMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -74,6 +81,26 @@ public class GlobalExceptionHandler {
     public Result handleMaxUploadSize(MaxUploadSizeExceededException ex) {
         log.warn("上传文件超限: {}", ex.getMessage());
         return Result.error("上传文件过大，请压缩后重试");
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result handleMissingParam(MissingServletRequestParameterException ex) {
+        log.warn("缺少请求参数: {}", ex.getParameterName());
+        return Result.error("缺少必要参数: " + ex.getParameterName());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        log.warn("参数类型不匹配: {}", ex.getName());
+        return Result.error("参数格式不正确: " + ex.getName());
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Result handleNoResourceFound(NoResourceFoundException ex) {
+        return Result.error("请求的资源不存在");
     }
 
     @ExceptionHandler(Exception.class)

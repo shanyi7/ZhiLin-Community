@@ -39,23 +39,32 @@
 
                         <!-- 操作按钮 -->
                         <div class="action-buttons">
-                            <el-button size="small" :icon="ChatDotRound" @click="handleReply(item.id)">
-                                {{ activeReplyId === item.id ? '收起' : '回复' }}
+                            <el-button
+                                v-if="item.targetType === 'post' && item.targetId"
+                                size="small"
+                                :icon="ChatDotRound"
+                                @click="openTargetPost(item)"
+                            >
+                                查看原帖
                             </el-button>
-                            <el-button size="small" :class="{ 'liked': item.liked }"
-                                :icon="item.liked ? LikeFilled : LikeOutlined" @click="toggleLike(item)">
-                                {{ item.liked ? '已点赞' : '点赞' }}
+                            <el-button
+                                v-else-if="item.targetType === 'comment' && item.targetId"
+                                size="small"
+                                :icon="ChatDotRound"
+                                @click="handleReply(item.id)"
+                            >
+                                {{ activeReplyId === item.id ? '收起回复' : '快捷回复' }}
                             </el-button>
                         </div>
 
-                        <!-- 回复编辑器 -->
+                        <!-- 回复编辑器（针对评论回复通知直接写入真实楼中楼回复接口） -->
                         <div class="reply-editor" v-if="activeReplyId === item.id">
                             <el-input placeholder="请写下你的回复..." type="textarea" :rows="3" resize="none"
                                 class="reply-input" v-model="replyContents[item.id]"
-                                @keyup.enter.prevent="submitReply(item.id)" />
+                                @keydown.enter.exact="handleEnterReply($event, item)" />
                             <div class="editor-toolbar">
-                                <el-button size="normal" :icon="Promotion" type="primary" @click="submitReply(item.id)">
-                                    发送
+                                <el-button size="small" :icon="Promotion" type="primary" @click="submitReply(item)">
+                                    发送回复
                                 </el-button>
                             </div>
                         </div>
@@ -77,10 +86,15 @@
 
 <script setup>
 import { ref, computed, reactive, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ChatDotRound, Loading, Promotion } from '@element-plus/icons-vue'
-import { LikeFilled, LikeOutlined } from '@ant-design/icons-vue'
 import axios from '@/services/axios'
+import { addReply } from '@/api/post'
+import { useUserStore } from '@/stores/user'
+
+const router = useRouter()
+const userStore = useUserStore()
 
 // 响应式状态
 const loading = ref(false)
@@ -88,31 +102,29 @@ const activeReplyId = ref(null)
 const replyContents = reactive({})
 const filterType = ref('all')
 const interactions = ref([])
-const currentUserId = ref(JSON.parse(localStorage.getItem('userInfo')).userId);
+const currentUserId = computed(() => userStore.userInfo.userId)
 const pagination = reactive({
     currentPage: 1,
     pageSize: 5,
     total: 0
-});
+})
 
-// 筛选配置
+// 筛选配置（与后端 action_type IN ('comment', 'reply') 一致）
 const filterTypes = ref([
     { value: 'all', label: '全部' },
     { value: 'comment', label: '评论' },
-    { value: 'reply', label: '回复' },
-    { value: 'mention', label: '提到我' }
+    { value: 'reply', label: '回复' }
 ])
 
 // 操作类型映射
 const actionMap = {
     comment: '评论了你的帖子',
-    reply: '回复了你的评论',
-    mention: '提到了你'
+    reply: '回复了你的评论'
 }
 
 // 获取互动数据
 const fetchInteractions = async () => {
-    if (loading.value) return // 防止重复加载
+    if (loading.value) return
     try {
         loading.value = true
         const { data } = await axios.get('/notify/interactions', {
@@ -120,14 +132,13 @@ const fetchInteractions = async () => {
                 userId: currentUserId.value,
                 type: filterType.value,
                 pageNum: pagination.currentPage,
-                pageSize: pagination.pageSize,
+                pageSize: pagination.pageSize
             }
         })
-        interactions.value = []
-        interactions.value = data.list.map(mapApiData)
-        pagination.total = data.total
-    } catch (error) {
-        handleApiError(error, '获取互动消息失败')
+        interactions.value = (data?.list || []).map(mapApiData)
+        pagination.total = data?.total || 0
+    } catch {
+        // 全局拦截器已给出提示
     } finally {
         loading.value = false
     }
@@ -136,78 +147,71 @@ const fetchInteractions = async () => {
 // API数据转换
 const mapApiData = (item) => ({
     id: item.notificationId,
-    author: item.nickname,
+    author: item.nickname || '社区用户',
     avatar: item.avatarUrl || defaultAvatar,
     type: item.actionType,
+    targetType: item.targetType,
+    targetId: item.targetId,
     content: item.content,
-    sourceText: item.sourceContent,
-    time: new Date(item.createTime),
-    liked: item.isLiked,
-    replyCount: item.replyCount || 0
+    sourceText: item.sourceContent || '原内容已删除',
+    time: new Date(item.createTime)
 })
-// 新增分页事件处理
+
 const handleCurrentChange = (newPage) => {
-    pagination.currentPage = newPage;
+    pagination.currentPage = newPage
     fetchInteractions()
 }
 
 const handleSizeChange = (newSize) => {
-    pagination.pageSize = newSize;
-    pagination.currentPage = 1  // 切换每页大小后回到第一页
+    pagination.pageSize = newSize
+    pagination.currentPage = 1
     fetchInteractions()
 }
-// 处理回复
+
+const openTargetPost = (item) => {
+    if (item.targetId) {
+        router.push(`/post/${item.targetId}`)
+    }
+}
+
 const handleReply = (id) => {
     activeReplyId.value = activeReplyId.value === id ? null : id
     if (!replyContents[id]) replyContents[id] = ''
 }
 
-// 提交回复
-const submitReply = async (id) => {
-    const content = (replyContents[id] || '').trim()
+const handleEnterReply = (event, item) => {
+    if (event.isComposing || event.keyCode === 229) return
+    event.preventDefault()
+    submitReply(item)
+}
+
+// 提交真实回复（调用 /comments/reply，不再调用不存在的 404 接口）
+const submitReply = async (item) => {
+    const content = (replyContents[item.id] || '').trim()
     if (!content) return
 
     try {
-        await axios.post(`/interaction/${id}/reply`, { content })
-
-        interactions.value = interactions.value.map(item =>
-            item.id === id
-                ? { ...item, replyCount: (item.replyCount || 0) + 1 }
-                : item
-        )
-
-        ElMessage.success('回复成功')
-        replyContents[id] = ''
-        activeReplyId.value = null
-    } catch (error) {
-        handleApiError(error, '回复提交失败')
-    }
-}
-
-// 点赞处理
-const toggleLike = async (item) => {
-    const originalState = item.liked
-    try {
-        item.liked = !originalState
-        await axios.patch(`/interaction/${item.id}/like`, {
-            state: item.liked
+        const res = await addReply({
+            commentId: item.targetId,
+            content
         })
-    } catch (error) {
-        item.liked = originalState
-        handleApiError(error, '点赞操作失败')
+        if (res?.code === 1) {
+            ElMessage.success('回复已发送')
+            replyContents[item.id] = ''
+            activeReplyId.value = null
+        } else {
+            ElMessage.error(res?.msg || '回复提交失败')
+        }
+    } catch {
+        // 全局拦截器已给出提示
     }
 }
+
 const filteredInteractions = computed(() => {
-    const result = filterType.value === 'all'
+    return filterType.value === 'all'
         ? interactions.value
         : interactions.value.filter(item => item.type === filterType.value)
-    return result
 })
-// 错误处理统一封装
-const handleApiError = (error, defaultMsg) => {
-    const msg = error.response?.data?.message || defaultMsg
-    ElMessage.error(msg)
-}
 
 const formatTime = (timestamp) => {
     const now = Date.now()

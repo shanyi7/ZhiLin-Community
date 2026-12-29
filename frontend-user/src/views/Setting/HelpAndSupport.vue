@@ -18,7 +18,7 @@
         </div>
         <div class="faq-item">
           <div class="faq-q">如何快速发布或筛选感兴趣的话题？</div>
-          <div class="faq-a">在广场顶部可按关键词搜索动态，或点击左侧「热门圈子」与发帖框的快捷 `#话题` 标签一键过滤与标记。</div>
+          <div class="faq-a">在广场顶部可按关键词搜索动态，或点击左侧「热门圈子」与发帖框的快捷「#话题」标签一键过滤与标记。</div>
         </div>
         <div class="faq-item">
           <div class="faq-q">遇到不当内容如何处理？</div>

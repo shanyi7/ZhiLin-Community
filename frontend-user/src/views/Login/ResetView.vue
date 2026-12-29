@@ -27,7 +27,8 @@
           <el-button
             size="large"
             class="send-code-btn"
-            :disabled="isCountdown"
+            :loading="sendingCode"
+            :disabled="isCountdown || sendingCode"
             @click="sendVerificationCode"
           >
             {{ countdownText }}
@@ -68,6 +69,7 @@ const resetForm = reactive({
 
 const countdown = ref(0)
 const isCountdown = ref(false)
+const sendingCode = ref(false)
 let timer = null
 
 const countdownText = computed(() =>
@@ -103,9 +105,11 @@ const startCountdown = (seconds) => {
 }
 
 const sendVerificationCode = async () => {
+  if (sendingCode.value || isCountdown.value) return
   if (!resetForm.chat_number.trim() || !resetForm.email.trim()) {
     return ElMessage.warning('请先填写社区账号和绑定邮箱')
   }
+  sendingCode.value = true
   try {
     const valid = await verifyEmailChatNumber({
       account: resetForm.email.trim(),
@@ -115,15 +119,23 @@ const sendVerificationCode = async () => {
       ElMessage.error(valid.msg || '账号与邮箱不匹配')
       return
     }
-    await sendCode({
+    const sendRes = await sendCode({
       account: resetForm.email.trim(),
       type: 'email',
       kind: 'RESET_PASSWORD'
     })
+    if (sendRes.code !== 1) {
+      ElMessage.error(sendRes.msg || '发送验证码失败')
+      return
+    }
     startCountdown(60)
-    ElMessage.success('验证码已发送，请查收邮箱（本地调试可查看后端控制台）')
+    ElMessage.success('验证码已发送，请查收邮箱')
   } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '发送验证码失败')
+    if (!error?.isAxiosError && error?.message !== 'NOT_LOGIN') {
+      ElMessage.error('发送验证码失败')
+    }
+  } finally {
+    sendingCode.value = false
   }
 }
 

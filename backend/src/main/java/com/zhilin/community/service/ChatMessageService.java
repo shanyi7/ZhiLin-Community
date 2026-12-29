@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -30,9 +30,9 @@ public class ChatMessageService {
         return message.getId();
     }
 
-    public List<ChatMessage> getMessageHistory(Long userId, Long contactId, LocalDateTime beforeTime, int size) {
+    public List<ChatMessage> getMessageHistory(Long userId, Long contactId, Instant beforeTime, int size) {
         if (beforeTime == null) {
-            beforeTime = LocalDateTime.now();
+            beforeTime = Instant.now();
         }
         return messageMapper.selectMessagesBeforeTime(userId, contactId, beforeTime, size);
     }

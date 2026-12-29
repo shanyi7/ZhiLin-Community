@@ -109,6 +109,7 @@ public class LoginService {
                 user.getChatNumber(),
                 nickname,
                 info != null ? info.getAvatarUrl() : "/default_avatar.png",
+                info != null ? info.getCoverUrl() : null,
                 user.getRole() != null ? user.getRole() : "user"
         );
     }

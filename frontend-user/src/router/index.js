@@ -62,7 +62,7 @@ const routes = [
                 redirect: { name: 'HotPosts' },
                 children: [
                     {
-                        path: '',
+                        path: 'followed',
                         name: 'FollowedPosts',
                         component: () => import('@/components/posts/PostList.vue'),
                         meta: {

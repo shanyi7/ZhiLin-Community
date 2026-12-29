@@ -29,6 +29,7 @@
     <select id="selectFollowedPosts" resultMap="postResponseMap">
         SELECT
             posts.*,
+            users.chat_number,
             info.nickname,
             info.avatar_url,
             info.briefing,
@@ -38,6 +39,7 @@
             IF(likes.user_id IS NOT NULL, 'true', 'false') AS liked,
             IF(stars.user_id IS NOT NULL, 'true', 'false') AS stared
         FROM posts
+        INNER JOIN users ON posts.user_id = users.user_id
         INNER JOIN information info ON posts.user_id = info.user_id
         LEFT JOIN likes
             ON likes.target_id = posts.post_id
@@ -51,9 +53,44 @@
         ORDER BY posts.release_date DESC
     </select>
 
-    <select id="selectPostById" resultMap="postResponseMap">
-        SELECT posts.*, info.nickname, info.avatar_url, info.briefing, info.following, info.followers
+    <select id="selectPostByIdWithViewer" resultMap="postResponseMap">
+        SELECT
+            posts.*,
+            users.chat_number,
+            info.nickname,
+            info.avatar_url,
+            info.briefing,
+            info.following,
+            info.followers,
+            EXISTS (
+                SELECT 1 FROM userfollows
+                WHERE followed_id = posts.user_id
+                <if test="viewerId != null">
+                    AND follower_id = #{viewerId}
+                </if>
+                <if test="viewerId == null">
+                    AND 1 = 0
+                </if>
+            ) AS isFollowing,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM likes
+                    WHERE target_id = posts.post_id
+                      AND target_type = 'post'
+                      AND user_id = #{viewerId}
+                )
+            END AS liked,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM stars
+                    WHERE post_id = posts.post_id
+                      AND user_id = #{viewerId}
+                )
+            END AS stared
         FROM posts
+        INNER JOIN users ON posts.user_id = users.user_id
         INNER JOIN information info ON posts.user_id = info.user_id
         WHERE posts.post_id = #{postId}
     </select>
@@ -68,6 +105,7 @@
     <select id="selectHotPosts" resultMap="postResponseMap">
         SELECT
             posts.*,
+            users.chat_number,
             info.nickname,
             info.avatar_url,
             info.briefing,
@@ -102,6 +140,7 @@
             END AS stared,
             (posts.likes * 2 + posts.comments + posts.stars * 3) AS hot_score
         FROM posts
+        INNER JOIN users ON posts.user_id = users.user_id
         INNER JOIN information info ON posts.user_id = info.user_id
         ORDER BY hot_score DESC, posts.release_date DESC
     </select>
@@ -152,8 +191,11 @@
             <if test="content != null and content != ''">
                 AND posts.content LIKE CONCAT('%', #{content}, '%')
             </if>
-            <if test="startTime != null and endTime != null">
-                AND posts.release_date BETWEEN #{startTime} AND #{endTime}
+            <if test="startTime != null">
+                AND posts.release_date &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND posts.release_date &lt; #{endTime}
             </if>
         </where>
         ORDER BY posts.release_date DESC, posts.post_id DESC
@@ -162,12 +204,41 @@
     <select id="selectPostsListByUserId" resultMap="postResponseMap">
         SELECT
             posts.*,
+            users.chat_number,
             info.nickname,
             info.avatar_url,
             info.briefing,
             info.following,
-            info.followers
+            info.followers,
+            EXISTS (
+                SELECT 1 FROM userfollows
+                WHERE followed_id = posts.user_id
+                <if test="viewerId != null">
+                    AND follower_id = #{viewerId}
+                </if>
+                <if test="viewerId == null">
+                    AND 1 = 0
+                </if>
+            ) AS isFollowing,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM likes
+                    WHERE target_id = posts.post_id
+                      AND target_type = 'post'
+                      AND user_id = #{viewerId}
+                )
+            END AS liked,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM stars
+                    WHERE post_id = posts.post_id
+                      AND user_id = #{viewerId}
+                )
+            END AS stared
         FROM posts
+        INNER JOIN users ON posts.user_id = users.user_id
         INNER JOIN information info ON posts.user_id = info.user_id
         WHERE posts.user_id = #{userId}
         ORDER BY posts.release_date DESC, posts.post_id DESC
@@ -176,21 +247,44 @@
     <select id="selectCollectionsPostList" resultMap="postResponseMap">
         SELECT
             p.*,
+            users.chat_number,
             info.nickname,
             info.avatar_url,
             info.briefing,
             info.following,
             info.followers,
             s.starred_at AS collection_time,
-            IF(l.user_id IS NOT NULL, 'true', 'false') AS liked,
-            'true' AS stared
+            EXISTS (
+                SELECT 1 FROM userfollows
+                WHERE followed_id = p.user_id
+                <if test="viewerId != null">
+                    AND follower_id = #{viewerId}
+                </if>
+                <if test="viewerId == null">
+                    AND 1 = 0
+                </if>
+            ) AS isFollowing,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM likes l
+                    WHERE l.target_id = p.post_id
+                      AND l.target_type = 'post'
+                      AND l.user_id = #{viewerId}
+                )
+            END AS liked,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM stars sv
+                    WHERE sv.post_id = p.post_id
+                      AND sv.user_id = #{viewerId}
+                )
+            END AS stared
         FROM stars s
         INNER JOIN posts p ON s.post_id = p.post_id
+        INNER JOIN users ON p.user_id = users.user_id
         INNER JOIN information info ON p.user_id = info.user_id
-        LEFT JOIN likes l
-            ON l.target_id = p.post_id
-            AND l.target_type = 'post'
-            AND l.user_id = #{userId}
         WHERE s.user_id = #{userId}
         ORDER BY s.starred_at DESC
     </select>

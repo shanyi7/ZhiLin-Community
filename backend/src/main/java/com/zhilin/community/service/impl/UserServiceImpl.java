@@ -106,6 +106,11 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public boolean updateCoverUrl(String coverUrl, String chatNumber) {
+        return userMapper.updateCoverUrl(coverUrl, chatNumber);
+    }
+
+    @Override
     public boolean updateInfo(UpdateForm updateForm) {
         return userMapper.updateInfo(updateForm);
     }

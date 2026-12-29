@@ -64,8 +64,6 @@ public class WebConfig implements WebMvcConfigurer {
                         "/send-code",
                         "/verify-code",
                         "/reset-password",
-                        "/posts/hot",
-                        "/notify/declare",
                         "/uploads/**",
                         "/ws-chat/**",
                         "/ws-notice/**",
@@ -82,6 +80,6 @@ public class WebConfig implements WebMvcConfigurer {
             location += "/";
         }
         registry.addResourceHandler("/uploads/**")
-                .addResourceLocations(location);
+                .addResourceLocations(location, "classpath:/static/uploads/");
     }
 }

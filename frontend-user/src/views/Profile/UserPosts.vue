@@ -11,11 +11,10 @@
 
                 <!-- 图片展示（带预览） -->
                 <div class="post-image" v-if="post.image">
-                    <el-image :src="post.image" fit="cover" :scroll-container="scrollContainer"
-                        :preview-src-list="[post.image]">
+                    <el-image :src="post.image" fit="cover" :preview-src-list="[post.image]">
                         <template #error>
                             <div class="image-slot">
-                                <i class="el-icon-picture-outline"></i>
+                                <el-icon :size="24"><Picture /></el-icon>
                             </div>
                         </template>
                     </el-image>
@@ -62,7 +61,7 @@
                                             </el-icon>
                                             <span class="dropdown-text">查看详情</span>
                                         </el-dropdown-item>
-                                        <el-dropdown-item @click="removeOwnPost(post.id)" divided>
+                                        <el-dropdown-item v-if="isOwnProfile" @click="removeOwnPost(post.id)" divided>
                                             <el-icon>
                                                 <Delete style="color: #ff4d4f;" />
                                             </el-icon>
@@ -86,10 +85,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, reactive } from 'vue'
+import { ref, reactive, computed, inject, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { View, Delete, ChatDotRound, Star } from '@element-plus/icons-vue'
+import { View, Delete, ChatDotRound, Star, Picture } from '@element-plus/icons-vue'
 import { MoreOutlined, LikeOutlined } from '@ant-design/icons-vue'
 import { getSelfPosts, deletePost as deletePostApi } from '@/api/post'
 import { useUserStore } from '@/stores/user'
@@ -97,28 +96,35 @@ import { formatTime } from '@/utils/helpers'
 
 const router = useRouter()
 const userStore = useUserStore()
+const profileContext = inject('profileContext', null)
+const isOwnProfile = computed(() => (profileContext ? profileContext.isOwnProfile.value : true))
+const targetUserId = computed(() =>
+    profileContext ? profileContext.userId.value : userStore.userInfo.userId
+)
 const posts = ref([])
 const loading = ref(false)
 const pagination = reactive({
     currentPage: 1,
     pageSize: 5,
     total: 0
-});
+})
 
 // 获取帖子列表
 const fetchPosts = async () => {
-    if (loading.value) return
+    if (loading.value || !targetUserId.value) return
     try {
         loading.value = true
         const { data } = await getSelfPosts({
-            userId: userStore.userInfo.userId,
+            userId: targetUserId.value,
             pageNum: pagination.currentPage,
             pageSize: pagination.pageSize,
         })
         posts.value = (data?.list || []).map(mapApiData)
         pagination.total = data?.total || 0
     } catch (err) {
-        ElMessage.error('加载帖子失败')
+        if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+            ElMessage.error('加载帖子失败')
+        }
         console.error(err)
     } finally {
         loading.value = false
@@ -128,7 +134,7 @@ const fetchPosts = async () => {
 const viewPost = (id) => {
     router.push(`/post/${id}`)
 }
-// API数据转换
+
 const mapApiData = (item) => ({
     id: item.postId,
     content: item.content,
@@ -138,18 +144,18 @@ const mapApiData = (item) => ({
     time: new Date(item.releaseDate).getTime(),
     image: item.images?.[0] || '',
 })
-// 新增分页事件处理
+
 const handleCurrentChange = (newPage) => {
-    pagination.currentPage = newPage;
+    pagination.currentPage = newPage
     fetchPosts()
 }
 
 const handleSizeChange = (newSize) => {
-    pagination.pageSize = newSize;
-    pagination.currentPage = 1  // 切换每页大小后回到第一页
+    pagination.pageSize = newSize
+    pagination.currentPage = 1
     fetchPosts()
 }
-// 删除帖子
+
 const removeOwnPost = async (id) => {
     try {
         await ElMessageBox.confirm('确定要删除该帖子吗？删除后无法恢复。', '删除动态', {
@@ -170,22 +176,29 @@ const removeOwnPost = async (id) => {
             ElMessage.error(res.msg || '删除失败')
         }
     } catch (err) {
-        ElMessage.error(err?.response?.data?.msg || '删除失败')
+        if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+            ElMessage.error('删除失败')
+        }
     }
 }
+
 const formatContent = (content) => {
-    if (!content) return '无记录';
+    if (!content) return '无记录'
     return content.length > 24
         ? `${content.substring(0, 24)}...`
-        : content;
-};
-// 在组件挂载时加载数据
-onMounted(() => {
-    fetchPosts()
-})
+        : content
+}
 
-// 设置 el-image 滚动容器为 window（默认）
-const scrollContainer = () => window
+watch(
+    targetUserId,
+    (id) => {
+        if (id) {
+            pagination.currentPage = 1
+            fetchPosts()
+        }
+    },
+    { immediate: true }
+)
 </script>
 
 <style scoped>

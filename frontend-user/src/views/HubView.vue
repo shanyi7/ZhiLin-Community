@@ -241,6 +241,7 @@ const MessageCommand = async (command) => {
 const handleCommand = (command) => {
   const chatNumber = userStore.userInfo.chatNumber
   if (command === 'profile') {
+    if (!chatNumber) return
     router.push({ name: 'UserProfile', params: { chatNumber } })
   } else if (command === 'settings') {
     router.push('/hub/settings')

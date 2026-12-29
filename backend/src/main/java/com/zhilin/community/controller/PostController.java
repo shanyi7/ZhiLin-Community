@@ -21,13 +21,15 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.List;
 
 @RestController
 @RequestMapping("/posts")
 @RequiredArgsConstructor
 public class PostController {
+
+    private static final ZoneId APP_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final PostService postService;
     private final DynamicService dynamicService;
@@ -44,10 +46,8 @@ public class PostController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
-        Instant startInstant = startDate != null ? startDate.atStartOfDay(ZoneOffset.UTC).toInstant() : null;
-        Instant endInstant = endDate != null
-                ? endDate.atTime(23, 59, 59, 999_999_999).atZone(ZoneOffset.UTC).toInstant()
-                : null;
+        Instant startInstant = startDate != null ? startDate.atStartOfDay(APP_ZONE).toInstant() : null;
+        Instant endInstant = endDate != null ? endDate.plusDays(1).atStartOfDay(APP_ZONE).toInstant() : null;
         Integer viewerId = currentUser != null ? currentUser.userId() : null;
         PageInfo<PostResponse> pageInfo = dynamicService.getAllPosts(pageNum, pageSize, nickname, content, startInstant, endInstant, viewerId);
         return Result.success(pageInfo);
@@ -64,10 +64,11 @@ public class PostController {
 
     @GetMapping("/hot")
     public Result getHotPosts(
-            @RequestParam(required = false) Integer userId,
+            @CurrentUser(required = false) AuthUser currentUser,
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<PostResponse> pageInfo = dynamicService.getHotPosts(userId, page, pageSize);
+        Integer viewerId = currentUser != null ? currentUser.userId() : null;
+        PageInfo<PostResponse> pageInfo = dynamicService.getHotPosts(viewerId, page, pageSize);
         return Result.success(pageInfo);
     }
 
@@ -78,22 +79,25 @@ public class PostController {
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {
         Integer targetUserId = userId != null ? userId : currentUser.userId();
-        PageInfo<PostResponse> pageInfo = dynamicService.getSelfPosts(targetUserId, pageNum, pageSize);
+        PageInfo<PostResponse> pageInfo = dynamicService.getSelfPosts(targetUserId, currentUser.userId(), pageNum, pageSize);
         return Result.success(pageInfo);
     }
 
     @GetMapping("/collections")
     public Result getCollectionsPosts(
+            @RequestParam(required = false) Integer userId,
             @CurrentUser AuthUser currentUser,
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<PostResponse> pageInfo = dynamicService.getCollectionsPosts(currentUser.userId(), pageNum, pageSize);
+        Integer targetUserId = userId != null ? userId : currentUser.userId();
+        PageInfo<PostResponse> pageInfo = dynamicService.getCollectionsPosts(targetUserId, currentUser.userId(), pageNum, pageSize);
         return Result.success(pageInfo);
     }
 
     @GetMapping("/{postId}")
-    public Result getPost(@PathVariable Integer postId) {
-        PostResponse response = postService.selectPostById(postId);
+    public Result getPost(@CurrentUser(required = false) AuthUser currentUser, @PathVariable Integer postId) {
+        Integer viewerId = currentUser != null ? currentUser.userId() : null;
+        PostResponse response = postService.selectPostById(postId, viewerId);
         return response != null ? Result.success(response) : Result.error("帖子不存在");
     }
 

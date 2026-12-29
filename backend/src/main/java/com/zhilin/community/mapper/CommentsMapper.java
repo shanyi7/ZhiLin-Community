@@ -15,11 +15,12 @@ import java.util.List;
 
 @Mapper
 public interface CommentsMapper {
-    @Select("SELECT comments.*,info.nickname,info.avatar_url,info.following,info.followers," +
+    @Select("SELECT comments.*,u.chat_number,info.nickname,info.avatar_url,info.briefing,info.following,info.followers," +
             "EXISTS (SELECT true FROM userfollows WHERE follower_id = #{userId} AND followed_id = comments.user_id) " +
             "AS isFollowing," +
             "IF(likes.user_id IS NOT NULL, 'true', 'false') AS liked " +
             "FROM comments " +
+            "INNER JOIN users u ON comments.user_id = u.user_id " +
             "INNER JOIN information info ON comments.user_id = info.user_id " +
             "LEFT JOIN likes ON " +
             "likes.target_id = comment_id " +
@@ -30,11 +31,12 @@ public interface CommentsMapper {
     List<CommentsResponse> getCommentsByPostId(Integer userId, Integer postId);
 
 
-    @Select("SELECT replies.*,info.nickname,info.avatar_url,info.following,info.followers, " +
+    @Select("SELECT replies.*,u.chat_number,info.nickname,info.avatar_url,info.briefing,info.following,info.followers, " +
             "EXISTS (SELECT true FROM userfollows WHERE follower_id = #{userId} AND followed_id = replies.user_id) " +
             "AS isFollowing," +
             "IF(likes.user_id IS NOT NULL, 'true', 'false') AS liked " +
             "FROM replies " +
+            "INNER JOIN users u ON replies.user_id = u.user_id " +
             "INNER JOIN information info ON replies.user_id = info.user_id " +
             "LEFT JOIN likes ON " +
             "likes.target_id = reply_id " +
@@ -55,7 +57,10 @@ public interface CommentsMapper {
 
 
     @Select("SELECT comments.user_id FROM comments WHERE comment_id = #{commentId}")
-    int getAuthorByCommentId(Integer commentId);
+    Integer getAuthorByCommentId(Integer commentId);
+
+    @Select("SELECT comments.post_id FROM comments WHERE comment_id = #{commentId}")
+    Integer getPostIdByCommentId(Integer commentId);
 
     @Update("UPDATE posts SET comments = comments + 1 WHERE post_id = #{postId}")
     void updateCommentsCount(Integer postId);
@@ -63,7 +68,7 @@ public interface CommentsMapper {
     @Update("UPDATE comments SET replies = replies + 1 WHERE comment_id = #{commentId}")
     void updateRepliesCount(Integer commentId);
 
-    @Update("UPDATE comments SET likes = GREATEST(0, likes + #{delta}) WHERE comment_id = #{commentId}")
+    @Update("UPDATE comments SET likes = GREATEST(0, CAST(likes AS SIGNED) + #{delta}) WHERE comment_id = #{commentId}")
     void updateLikeCount(Integer delta, Integer commentId);
 
 

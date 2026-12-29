@@ -23,7 +23,11 @@ public interface PostMapper {
 
     List<PostResponse> selectHotPosts(Integer userId);
 
-    PostResponse selectPostById(Integer postId);
+    PostResponse selectPostByIdWithViewer(@Param("postId") Integer postId, @Param("viewerId") Integer viewerId);
+
+    default PostResponse selectPostById(Integer postId) {
+        return selectPostByIdWithViewer(postId, null);
+    }
 
     void insertPost(Post post);
 
@@ -34,13 +38,13 @@ public interface PostMapper {
     @Select("SELECT COUNT(*) FROM posts")
     Integer countPosts();
 
-    @Update("UPDATE posts SET likes = GREATEST(0, likes + #{delta}) WHERE post_id = #{postId}")
+    @Update("UPDATE posts SET likes = GREATEST(0, CAST(likes AS SIGNED) + #{delta}) WHERE post_id = #{postId}")
     void updateLikeCount(Integer delta, Integer postId);
 
-    @Update("UPDATE posts SET stars = GREATEST(0, stars + #{delta}) WHERE post_id = #{postId}")
+    @Update("UPDATE posts SET stars = GREATEST(0, CAST(stars AS SIGNED) + #{delta}) WHERE post_id = #{postId}")
     void updateStarCount(Integer delta, Integer postId);
 
-    List<PostResponse> selectPostsListByUserId(Integer userId);
+    List<PostResponse> selectPostsListByUserId(@Param("userId") Integer userId, @Param("viewerId") Integer viewerId);
 
-    List<PostResponse> selectCollectionsPostList(Integer userId);
+    List<PostResponse> selectCollectionsPostList(@Param("userId") Integer userId, @Param("viewerId") Integer viewerId);
 }
