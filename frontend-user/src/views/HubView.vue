@@ -117,7 +117,7 @@
       </div>
     </header>
 
-    <el-drawer v-model="mobileDrawerOpen" title="智邻 ZHILIN" size="260px" direction="rtl">
+    <el-drawer v-model="mobileDrawerOpen" title="知趣 ZHIQU" size="260px" direction="rtl">
       <div class="drawer-body">
         <el-input
           v-model="searchQuery"

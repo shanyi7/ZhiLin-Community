@@ -3,7 +3,7 @@
     <div class="login-split">
       <!-- 左侧：晴空玻璃幕墙摄影 + 悬浮品牌徽章 -->
       <section class="visual-half">
-        <img :src="adminHeroImg" alt="智邻管理控制台" class="visual-img" />
+        <img :src="adminHeroImg" alt="知趣管理控制台" class="visual-img" />
         <div class="visual-brand-pill">
           <BrandMark class="admin-login-brand" />
           <span class="brand-sub">CONSOLE</span>

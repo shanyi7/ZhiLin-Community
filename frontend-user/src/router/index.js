@@ -299,9 +299,9 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
     // 设置页面标题
     if (to.meta.title) {
-        document.title = `${to.meta.title} · 智邻社区`
+        document.title = `${to.meta.title} · 知趣社区`
     } else {
-        document.title = '智邻社区'
+        document.title = '知趣社区'
     }
 
     // 登录验证逻辑（保留回跳地址 redirect）

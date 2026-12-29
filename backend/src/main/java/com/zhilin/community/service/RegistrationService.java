@@ -68,7 +68,7 @@ public class RegistrationService {
                 : user.getChatNumber();
         String nickname = StringUtils.hasText(form.getNickname())
                 ? form.getNickname().trim()
-                : "智邻新友-" + tail;
+                : "知趣新友-" + tail;
         info.setNickname(nickname);
         info.setAvatarUrl("/default_avatar.png");
         info.setPhoneNumber(form.getPhoneNumber());

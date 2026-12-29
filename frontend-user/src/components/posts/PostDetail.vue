@@ -17,7 +17,7 @@
             </button>
             <button type="button" class="gh-join" @click="router.push('/user/register')">
               <UserPlus :size="15" :stroke-width="2.1" />
-              <span>加入智邻</span>
+              <span>加入知趣</span>
             </button>
           </template>
         </div>

@@ -135,9 +135,9 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   // 设置页面标题
   if (to.meta.title) {
-    document.title = `${to.meta.title} · 智邻管理后台`;
+    document.title = `${to.meta.title} · 知趣管理后台`;
   } else {
-    document.title = "智邻管理后台";
+    document.title = "知趣管理后台";
   }
   const publicPages = ["/system/login"]; // 公共页面路径
   const authRequired = to.matched.some((record) => record.meta?.requiresAuth);

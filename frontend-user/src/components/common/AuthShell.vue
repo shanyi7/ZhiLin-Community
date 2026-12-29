@@ -3,7 +3,7 @@
     <div class="auth-split">
       <!-- 左侧：明快日光建筑摄影 + 悬浮品牌徽章 -->
       <section class="auth-visual">
-        <img :src="authHeroImg" alt="智邻青年社区日光摄影" class="visual-img" />
+        <img :src="authHeroImg" alt="知趣青年社区日光摄影" class="visual-img" />
         <div class="visual-top-pill">
           <BrandMark @click="router.push('/user/welcome')" />
         </div>
@@ -38,7 +38,7 @@ import authHeroImg from '@/assets/images/editorial/auth-hero.jpg'
 
 defineProps({
   title: { type: String, required: true },
-  caption: { type: String, default: '分享日常趣事 · 遇见同频共鸣' }
+  caption: { type: String, default: '分享日常趣事 · 遇见知趣同频' }
 })
 
 const router = useRouter()

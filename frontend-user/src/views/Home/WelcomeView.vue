@@ -59,7 +59,7 @@
             </button>
             <button type="button" class="join-btn" @click="router.push('/user/register')">
               <UserPlus :size="15" :stroke-width="2.1" />
-              <span>加入智邻</span>
+              <span>加入知趣</span>
             </button>
           </template>
         </div>
@@ -75,7 +75,7 @@
             <svg class="eyebrow-star" viewBox="0 0 14 14" fill="none" aria-hidden="true">
               <path d="M7 0.8Q7 7 13.2 7Q7 7 7 13.2Q7 7 0.8 7Q7 7 7 0.8Z" fill="#1677FF" />
             </svg>
-            <span>智邻 · 发现新鲜事</span>
+            <span>知趣 · 发现新鲜事</span>
           </div>
 
           <h1 class="hero-title">
@@ -99,7 +99,7 @@
           </h1>
 
           <p class="hero-sub">
-            随手拍下的光影、突发奇想的脑洞与真实见解，在这里总有人接得住。
+            分享日常光影、灵感瞬间与真诚见解，让每一份热爱都有回响。
           </p>
 
           <div class="hero-cta-row">
@@ -130,7 +130,7 @@
           </div>
         </div>
 
-        <!-- 右侧：实体便签本风格「此刻热议」翻页卡片组（滚轮/点击/折角翻页，不频繁自动跳动） -->
+        <!-- 右侧：实体便签本风格「拾刻 · 热议」翻页卡片组（滚轮/点击/折角翻页，不频繁自动跳动） -->
         <div class="hero-stage">
           <div
             class="memo-stack"
@@ -152,7 +152,9 @@
                 <div class="memo-head">
                   <div class="memo-label">
                     <span class="live-beacon"></span>
-                    <span>此刻热议</span>
+                    <span class="shike-brand">拾刻</span>
+                    <span class="memo-label-sep" aria-hidden="true">·</span>
+                    <span class="memo-label-sub">热议</span>
                   </div>
 
                   <div class="memo-controls">
@@ -267,8 +269,8 @@
                   v-if="spotlightList.length > 1"
                   type="button"
                   class="memo-dogear"
-                  title="翻看下一张便签"
-                  aria-label="翻看下一张便签"
+                  title="翻看下一张「拾刻」便签"
+                  aria-label="翻看下一张「拾刻」便签"
                   @click.stop="stepSpotlight(1)"
                 ></button>
               </article>
@@ -420,7 +422,7 @@ const topics = [
   { label: '分享', keyword: '分享' }
 ]
 
-// 独立固定数据源：顶部「此刻热议」便签本仅展示热议前 10 条，不受下方切换「最新发布」影响
+// 独立固定数据源：顶部「拾刻 · 热议」便签本仅展示热议前 10 条，不受下方切换「最新发布」影响
 const spotlightList = computed(() => hotSpotlightPosts.value.slice(0, 10))
 
 const formatShortDate = (ts) => {
@@ -1025,10 +1027,27 @@ onMounted(() => {
 .memo-label {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
+  gap: 6px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--zl-text-primary);
+}
+
+.shike-brand {
+  color: var(--zl-blue);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.memo-label-sep {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.memo-label-sub {
+  color: var(--zl-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .live-beacon {

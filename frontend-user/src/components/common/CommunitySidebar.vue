@@ -116,7 +116,7 @@
       </div>
     </section>
 
-    <footer class="sidebar-foot">ZhiLin · 智邻在线交流社区</footer>
+    <footer class="sidebar-foot">ZhiQu · 知趣在线交流社区</footer>
 
     <el-dialog
       v-model="noticeDialogVisible"

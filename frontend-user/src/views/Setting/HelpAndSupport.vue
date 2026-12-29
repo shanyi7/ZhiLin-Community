@@ -1,7 +1,7 @@
 <template>
   <div class="help-panel">
     <section class="help-block">
-      <h3>智邻社区交流公约</h3>
+      <h3>知趣社区交流公约</h3>
       <ul class="guide-list">
         <li>真诚分享日常趣事、校园见闻、摄影光影与独立思考，尊重不同观点。</li>
         <li>评论区理性友善讨论，拒绝人身攻击、刷屏广告与不实信息。</li>
