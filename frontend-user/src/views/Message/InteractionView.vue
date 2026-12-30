@@ -32,9 +32,11 @@
                         </div>
 
                         <!-- 内容区域 -->
-                        <div class="content-text">{{ item.content }}</div>
+                        <div class="content-text">
+                            <RichTextContent :text="item.content" :emoji-size="19" />
+                        </div>
                         <div class="source-content">
-                            {{ item.sourceText }}
+                            <RichTextContent :text="item.sourceText" :emoji-size="17" />
                         </div>
 
                         <!-- 操作按钮 -->
@@ -89,6 +91,7 @@ import { ref, computed, reactive, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ChatDotRound, Loading, Promotion } from '@element-plus/icons-vue'
+import RichTextContent from '@/components/common/RichTextContent.vue'
 import axios from '@/services/axios'
 import { addReply } from '@/api/post'
 import { useUserStore } from '@/stores/user'

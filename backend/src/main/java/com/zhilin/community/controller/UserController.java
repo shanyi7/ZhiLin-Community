@@ -23,14 +23,17 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/user")
 @RequiredArgsConstructor
 public class UserController {
     private static final ZoneId APP_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final Set<String> ALLOWED_DM_POLICIES = Set.of("all", "following", "mutual", "none");
 
     private final AccountService accountService;
     private final UserService userService;
@@ -50,7 +53,7 @@ public class UserController {
     }
 
     @GetMapping("/profile/{chatNumber}")
-    public Result getUserProfile(@PathVariable String chatNumber) {
+    public Result getUserProfile(@CurrentUser AuthUser currentUser, @PathVariable String chatNumber) {
         Information profileInfo = userService.getInformationByChatNumber(chatNumber);
         if (profileInfo != null) {
             var profile = profileInfo.getProfile();
@@ -60,9 +63,54 @@ public class UserController {
                     profile.setUserId(user.getUserId());
                 }
             }
+            if (currentUser != null && profile.getUserId() != null && !currentUser.userId().equals(profile.getUserId())) {
+                boolean isFollowing = followService.isFollowing(currentUser.userId(), profile.getUserId());
+                boolean isFollowedBy = followService.isFollowing(profile.getUserId(), currentUser.userId());
+                profile.setIsFollowing(isFollowing);
+                profile.setIsFollowedBy(isFollowedBy);
+                profile.setIsMutual(isFollowing && isFollowedBy);
+            } else {
+                profile.setIsFollowing(false);
+                profile.setIsFollowedBy(false);
+                profile.setIsMutual(false);
+            }
             return Result.success(profile);
         }
         return Result.error("获取用户信息失败");
+    }
+
+    @GetMapping("/search")
+    public Result searchUsers(@CurrentUser AuthUser currentUser,
+                              @RequestParam String keyword,
+                              @RequestParam(defaultValue = "12") Integer limit) {
+        String normalized = keyword == null ? "" : keyword.trim();
+        if (normalized.startsWith("@")) {
+            normalized = normalized.substring(1).trim();
+        }
+        if (normalized.isEmpty()) {
+            return Result.success(Collections.emptyList());
+        }
+        int safeLimit = Math.max(1, Math.min(limit != null ? limit : 12, 30));
+        int viewerId = currentUser != null ? currentUser.userId() : -1;
+        return Result.success(userService.searchUsers(normalized, viewerId, safeLimit));
+    }
+
+    @GetMapping("/privacy")
+    public Result getPrivacySettings(@CurrentUser AuthUser currentUser) {
+        String dmPolicy = userService.getDmPolicyByUserId(currentUser.userId());
+        return Result.success(Map.of("dmPolicy", dmPolicy));
+    }
+
+    @PutMapping("/privacy")
+    public Result updatePrivacySettings(@CurrentUser AuthUser currentUser,
+                                        @RequestBody Map<String, String> payload) {
+        String dmPolicy = payload != null ? payload.get("dmPolicy") : null;
+        if (!StringUtils.hasText(dmPolicy) || !ALLOWED_DM_POLICIES.contains(dmPolicy.trim())) {
+            return Result.error("不支持的私信隐私策略");
+        }
+        String normalized = dmPolicy.trim();
+        boolean updated = userService.updateDmPolicy(currentUser.userId(), normalized);
+        return updated ? Result.success(Map.of("dmPolicy", normalized)) : Result.error("隐私设置更新失败");
     }
 
     @GetMapping("/stats/{chatNumber}")

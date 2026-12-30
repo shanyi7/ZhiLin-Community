@@ -52,6 +52,7 @@ export const useUserStore = defineStore('user', () => {
       const res = await getUserProfile(chatNumber)
       if (res?.code === 1 && res.data) {
         updateProfile({
+          userId: res.data.userId || userInfo.value.userId,
           nickname: res.data.nickname || chatNumber,
           avatarUrl: res.data.avatarUrl || userInfo.value.avatarUrl || defaultAvatar,
           coverUrl: res.data.coverUrl || '',

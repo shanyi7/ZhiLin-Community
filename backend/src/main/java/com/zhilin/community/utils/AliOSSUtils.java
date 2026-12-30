@@ -36,7 +36,7 @@ public class AliOSSUtils {
     @Value("${app.upload.local-dir:uploads}")
     private String localUploadDir;
 
-    @Value("${app.upload.public-base-url:http://localhost:8080}")
+    @Value("${app.upload.public-base-url:}")
     private String publicBaseUrl;
 
     public String upload(MultipartFile multipartFile) throws IOException {
@@ -117,7 +117,8 @@ public class AliOSSUtils {
         try (InputStream inputStream = new ByteArrayInputStream(bytes)) {
             Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
         }
-        String base = publicBaseUrl.endsWith("/") ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1) : publicBaseUrl;
+        String trimmedBase = StringUtils.hasText(publicBaseUrl) ? publicBaseUrl.trim() : "";
+        String base = trimmedBase.endsWith("/") ? trimmedBase.substring(0, trimmedBase.length() - 1) : trimmedBase;
         String url = base + "/uploads/" + generatedName;
         log.info("未配置阿里云OSS，图片已保存到本地存储: {}", url);
         return url;

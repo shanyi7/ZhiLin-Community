@@ -68,10 +68,10 @@ app:
     secret: ${JWT_SECRET:ZhiLinCommunityLocalDevSecretKeyChangeMeInProd2025!}
     expiration-ms: ${JWT_EXPIRATION_MS:43200000}
   cors:
-    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:2107,http://127.0.0.1:2107,http://localhost:4869,http://127.0.0.1:4869}
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://192.168.*:*,http://10.*:*,http://172.*:*,https://*.trycloudflare.com,https://*.cpolar.cn,https://*.cpolar.top,http://*.cpolar.cn,http://*.cpolar.top,https://*.ngrok-free.app,https://*.ngrok-free.dev,https://*.ngrok.io,https://*.natappfree.cc,http://*.natappfree.cc,https://*.oicp.net,https://*.yicp.fun,https://*.vicp.fun,https://*.lhr.life,https://*.loca.lt}
   upload:
     local-dir: ${UPLOAD_LOCAL_DIR:uploads}
-    public-base-url: ${UPLOAD_PUBLIC_BASE_URL:http://localhost:8080}
+    public-base-url: ${UPLOAD_PUBLIC_BASE_URL:}
 
 pagehelper:
   helper-dialect: mysql
@@ -90,6 +90,7 @@ management:
 server:
   port: ${SERVER_PORT:8080}
   address: 0.0.0.0
+  forward-headers-strategy: native
   tomcat:
     max-swallow-size: 52428800
     max-http-form-post-size: 52428800

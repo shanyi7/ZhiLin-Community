@@ -16,6 +16,7 @@ public class Information {
     private String nickname;
     private String avatarUrl;
     private String coverUrl;
+    private String dmPolicy;
     private String gender;
     private String briefing;
     private Long following;

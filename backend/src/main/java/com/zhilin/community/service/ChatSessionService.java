@@ -54,4 +54,9 @@ public class ChatSessionService {
     public void resetUnreadCount(String sessionId) {
         sessionMapper.resetUnreadCount(sessionId);
     }
+
+    @Transactional
+    public boolean deleteUserSession(String sessionId, Integer userId) {
+        return sessionMapper.deleteUserSession(sessionId, userId) > 0;
+    }
 }

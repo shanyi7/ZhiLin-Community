@@ -120,6 +120,7 @@ CREATE TABLE `information` (
   `nickname` varchar(50) NOT NULL COMMENT '昵称',
   `avatar_url` varchar(255) DEFAULT '/default_avatar.png' COMMENT '头像路径',
   `cover_url` varchar(255) DEFAULT NULL COMMENT '个人主页封面路径',
+  `dm_policy` enum('all','following','mutual','none') NOT NULL DEFAULT 'all' COMMENT '私信接收策略: all-所有人(未互关限1条), following-仅我关注的人, mutual-仅互相关注, none-关闭私信',
   `gender` enum('male','female','unknown') DEFAULT 'unknown' COMMENT '性别',
   `briefing` varchar(255) DEFAULT NULL COMMENT '简介',
   `following` int unsigned DEFAULT '0' COMMENT '关注数',

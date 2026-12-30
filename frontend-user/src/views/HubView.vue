@@ -147,7 +147,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -166,7 +166,7 @@ import {
 import BrandMark from '@/components/common/BrandMark.vue'
 import { useUserStore } from '@/stores/user'
 import { useNotifyStore } from '@/stores/notify'
-import { logout as logoutApi } from '@/api/auth'
+import { logout as logoutApi, updatePresence } from '@/api/auth'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
 const userStore = useUserStore()
@@ -177,9 +177,53 @@ const router = useRouter()
 const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const mobileDrawerOpen = ref(false)
 
+const PRESENCE_KEEPALIVE_MS = 120_000
+const VISIBILITY_PING_MIN_GAP_MS = 30_000
+let presenceTimer = null
+let lastPresencePingAt = 0
+
+const reportOnlinePresence = (force = false) => {
+  if (!userStore.isLoggedIn) return
+  const now = Date.now()
+  if (!force && now - lastPresencePingAt < VISIBILITY_PING_MIN_GAP_MS) {
+    return
+  }
+  lastPresencePingAt = now
+  const uid = userStore.userInfo.userId || 0
+  updatePresence(uid, true).catch(() => {
+    // 静默忽略保活网络波动，等待下次心跳或接口续期
+  })
+}
+
+const handleVisibilityChange = () => {
+  if (document.visibilityState === 'visible') {
+    reportOnlinePresence(false)
+  }
+}
+
+const startPresenceKeepalive = () => {
+  stopPresenceKeepalive()
+  presenceTimer = setInterval(() => reportOnlinePresence(false), PRESENCE_KEEPALIVE_MS)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+}
+
+const stopPresenceKeepalive = () => {
+  if (presenceTimer) {
+    clearInterval(presenceTimer)
+    presenceTimer = null
+  }
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+}
+
 onMounted(async () => {
   userStore.initFromLocalStorage()
   await Promise.allSettled([userStore.syncProfile(), notifyStore.fetchUnreadCounts()])
+  reportOnlinePresence(true)
+  startPresenceKeepalive()
+})
+
+onBeforeUnmount(() => {
+  stopPresenceKeepalive()
 })
 
 watch(
@@ -257,6 +301,7 @@ const logout = async () => {
       cancelButtonText: '取消',
       type: 'warning'
     })
+    stopPresenceKeepalive()
     try {
       await logoutApi()
     } catch {

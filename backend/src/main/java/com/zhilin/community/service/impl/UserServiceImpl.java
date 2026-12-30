@@ -2,6 +2,7 @@ package com.zhilin.community.service.impl;
 
 import com.zhilin.community.mapper.UserMapper;
 import com.zhilin.community.pojo.database.Information;
+import com.zhilin.community.pojo.follows.FollowingData;
 import com.zhilin.community.pojo.reset.ResetRequest;
 import com.zhilin.community.pojo.user.UpdateForm;
 import com.zhilin.community.pojo.database.User;
@@ -158,5 +159,21 @@ public class UserServiceImpl implements UserService {
     @Override
     public User checkAdminByChatNumber(String chatNumber) {
         return userMapper.checkAdminByChatNumber(chatNumber);
+    }
+
+    @Override
+    public String getDmPolicyByUserId(int userId) {
+        String policy = userMapper.getDmPolicyByUserId(userId);
+        return (policy == null || policy.isBlank()) ? "all" : policy;
+    }
+
+    @Override
+    public boolean updateDmPolicy(int userId, String dmPolicy) {
+        return userMapper.updateDmPolicy(userId, dmPolicy);
+    }
+
+    @Override
+    public List<FollowingData> searchUsers(String keyword, int viewerId, int limit) {
+        return userMapper.searchUsers(keyword, viewerId, limit);
     }
 }

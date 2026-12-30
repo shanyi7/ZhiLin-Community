@@ -2,18 +2,21 @@
   <div class="settings-page">
     <div class="settings-card">
       <div class="settings-header">
-        <button type="button" class="back-btn" @click="router.back()">
+        <button type="button" class="back-btn" @click="goBack">
           <el-icon><ArrowLeft /></el-icon>
-          <span>返回</span>
+          <span>返回广场</span>
         </button>
         <div>
-          <h1>账号与安全</h1>
+          <h1>账号与隐私设置</h1>
         </div>
       </div>
 
       <el-tabs v-model="activeTab" class="settings-tabs">
         <el-tab-pane label="密码与安全" name="security">
           <AccountSecurity />
+        </el-tab-pane>
+        <el-tab-pane label="私信与隐私" name="privacy">
+          <PrivacySettings />
         </el-tab-pane>
         <el-tab-pane label="帮助与社区公约" name="support">
           <HelpAndSupport />
@@ -24,14 +27,33 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import AccountSecurity from './AccountSecurity.vue'
+import PrivacySettings from './PrivacySettings.vue'
 import HelpAndSupport from './HelpAndSupport.vue'
 
+const route = useRoute()
 const router = useRouter()
-const activeTab = ref('security')
+const allowedTabs = ['security', 'privacy', 'support']
+const initialTab = typeof route.query.tab === 'string' && allowedTabs.includes(route.query.tab)
+  ? route.query.tab
+  : 'security'
+const activeTab = ref(initialTab)
+
+watch(
+  () => route.query.tab,
+  (val) => {
+    if (typeof val === 'string' && allowedTabs.includes(val)) {
+      activeTab.value = val
+    }
+  }
+)
+
+const goBack = () => {
+  router.push('/hub/initial/hot')
+}
 </script>
 
 <style scoped>

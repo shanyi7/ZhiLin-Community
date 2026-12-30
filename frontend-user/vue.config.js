@@ -12,6 +12,10 @@ module.exports = defineConfig({
     host: "0.0.0.0",
     port: 2107,
     allowedHosts: "all",
+    client: {
+      webSocketURL: "auto://0.0.0.0:0/ws",
+      overlay: false,
+    },
     proxy: {
       "/api": {
         target: apiBaseUrl,

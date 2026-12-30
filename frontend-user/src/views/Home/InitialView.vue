@@ -14,10 +14,12 @@
           @click="router.push(`/post/${spotlightPost.id}`)"
         >
           <span class="spotlight-pill">
-            <Flame :size="12.5" :stroke-width="2.2" />
+            <Flame :size="13" :stroke-width="2.2" fill="rgba(255, 77, 90, 0.16)" class="spotlight-flame-ic" />
             <span>热议</span>
           </span>
-          <span class="spotlight-text">{{ spotlightPost.content }}</span>
+          <span class="spotlight-text">
+            <RichTextContent :text="spotlightPost.content" :emoji-size="17" />
+          </span>
           <span class="spotlight-stat">
             <ThumbsUp :size="12.5" :stroke-width="2.1" />
             <span>{{ spotlightPost.likes }} 赞同</span>
@@ -29,10 +31,61 @@
 
         <div v-if="searchKeyword" class="search-strip">
           <span>
-            圈子 / 搜索：<strong>#{{ searchKeyword }}</strong> · {{ total }} 条结果
+            全站搜索：<strong>{{ searchKeyword }}</strong> · {{ matchedUsers.length }} 位用户 · {{ total }} 篇内容
           </span>
           <button type="button" class="clear-btn" @click="clearSearch">清除筛选</button>
         </div>
+
+        <!-- 搜索匹配的相关用户（支持按昵称或 @社区号 找人并一键关注/私信） -->
+        <section v-if="searchKeyword && (usersLoading || matchedUsers.length > 0)" class="matched-users-block">
+          <div class="matched-users-head">
+            <span class="matched-title">相关用户</span>
+            <span class="matched-sub">{{ matchedUsers.length }} 位匹配</span>
+          </div>
+          <div v-if="usersLoading" class="matched-users-skeleton">
+            <el-skeleton :rows="2" animated />
+          </div>
+          <div v-else class="matched-users-list">
+            <div v-for="u in matchedUsers" :key="u.userId" class="matched-user-row">
+              <router-link :to="`/hub/profile/${u.chatNumber}`" class="matched-user-main">
+                <img
+                  :src="u.avatarUrl || defaultAvatar"
+                  :alt="u.nickname"
+                  class="matched-avatar"
+                  @error="(e) => (e.target.src = defaultAvatar)"
+                />
+                <div class="matched-meta">
+                  <div class="matched-name-line">
+                    <span class="matched-name">{{ u.nickname }}</span>
+                    <span class="matched-id">@{{ u.chatNumber }}</span>
+                    <span v-if="u.isMutual" class="matched-tag">互关</span>
+                  </div>
+                  <p class="matched-bio">{{ u.briefing || '这个人很神秘，还没有留下简介~' }}</p>
+                </div>
+              </router-link>
+              <div v-if="u.userId !== userStore.userInfo.userId" class="matched-actions">
+                <button
+                  type="button"
+                  class="mini-follow-btn"
+                  :class="{ active: u.isFollowing }"
+                  :disabled="u._loading"
+                  @click="toggleSearchUserFollow(u)"
+                >
+                  {{ u.isMutual ? '互相关注' : (u.isFollowing ? '已关注' : '+ 关注') }}
+                </button>
+                <button
+                  type="button"
+                  class="mini-chat-btn"
+                  :disabled="u._chatLoading"
+                  @click="messageSearchUser(u)"
+                >
+                  私信
+                </button>
+              </div>
+              <span v-else class="self-badge">我自己</span>
+            </div>
+          </div>
+        </section>
 
         <!-- 主阅读流（无多余嵌套外框，用清晰的顶栏底线分隔） -->
         <div class="feed-sheet">
@@ -82,15 +135,22 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { Flame, ThumbsUp, ChevronRight, ChevronDown } from 'lucide-vue-next'
+import RichTextContent from '@/components/common/RichTextContent.vue'
 import LeftNavRail from '@/components/common/LeftNavRail.vue'
-import PostInput from '@/components/posts/PostInput.vue'
 import PostList from '@/components/posts/PostList.vue'
+import PostInput from '@/components/posts/PostInput.vue'
 import CommunitySidebar from '@/components/common/CommunitySidebar.vue'
 import { getHotPosts, getAllPosts, getFollowedPosts, formatPost } from '@/api/post'
+import { searchUsers, followUser, unfollowUser } from '@/api/user'
+import { checkSession, createSession } from '@/api/chat'
+import { useUserStore } from '@/stores/user'
+import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 
 const tabs = [
   { name: 'hot', label: '热门', routeName: 'HotPosts' },
@@ -99,6 +159,8 @@ const tabs = [
 ]
 
 const posts = ref([])
+const matchedUsers = ref([])
+const usersLoading = ref(false)
 const loading = ref(false)
 const loadingMore = ref(false)
 const page = ref(1)
@@ -189,8 +251,75 @@ const handlePostDeleted = (postId) => {
   total.value = Math.max(0, total.value - 1)
 }
 
-watch([activeTab, searchKeyword], () => fetchFeed(true))
-onMounted(() => fetchFeed(true))
+const fetchMatchedUsers = async () => {
+  if (!searchKeyword.value) {
+    matchedUsers.value = []
+    return
+  }
+  usersLoading.value = true
+  try {
+    const res = await searchUsers(searchKeyword.value, 6)
+    matchedUsers.value = Array.isArray(res?.data) ? res.data : []
+  } catch {
+    matchedUsers.value = []
+  } finally {
+    usersLoading.value = false
+  }
+}
+
+const toggleSearchUserFollow = async (u) => {
+  if (u._loading) return
+  u._loading = true
+  try {
+    if (u.isFollowing) {
+      await unfollowUser(u.userId)
+      u.isFollowing = false
+      u.isMutual = false
+      ElMessage.success('已取消关注')
+    } else {
+      await followUser(u.userId)
+      u.isFollowing = true
+      ElMessage.success('关注成功')
+    }
+  } catch {
+    // axios interceptor handles error toast
+  } finally {
+    u._loading = false
+  }
+}
+
+const messageSearchUser = async (u) => {
+  if (u._chatLoading) return
+  u._chatLoading = true
+  try {
+    const checkRes = await checkSession(u.userId)
+    let sessionId = checkRes?.data?.id
+    if (!sessionId) {
+      const createRes = await createSession(u.userId)
+      sessionId = createRes?.data
+    }
+    if (sessionId) {
+      router.push({
+        name: 'Whisper',
+        params: { chatNumber: userStore.userInfo.chatNumber },
+        query: { sessionId }
+      })
+    }
+  } catch {
+    // ignore
+  } finally {
+    u._chatLoading = false
+  }
+}
+
+watch([activeTab, searchKeyword], () => {
+  fetchFeed(true)
+  fetchMatchedUsers()
+})
+onMounted(() => {
+  fetchFeed(true)
+  fetchMatchedUsers()
+})
 </script>
 
 <style scoped>
@@ -250,12 +379,16 @@ onMounted(() => fetchFeed(true))
   align-items: center;
   gap: 3px;
   background: #ffffff;
-  color: var(--zl-blue);
+  color: var(--zl-coral);
   font-size: 11.5px;
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 4px;
-  box-shadow: 0 1px 2px rgba(22, 119, 255, 0.1);
+  box-shadow: 0 1px 2px rgba(255, 77, 90, 0.12);
+}
+
+.spotlight-flame-ic {
+  color: var(--zl-coral);
 }
 
 .spotlight-text {
@@ -298,6 +431,158 @@ onMounted(() => fetchFeed(true))
   color: var(--zl-blue);
   font-weight: 700;
   cursor: pointer;
+}
+
+.matched-users-block {
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--zl-border);
+}
+
+.matched-users-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.matched-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--zl-text-primary);
+}
+
+.matched-sub {
+  font-size: 12px;
+  color: var(--zl-text-muted);
+}
+
+.matched-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.matched-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--zl-bg-muted);
+  transition: background-color 0.15s;
+}
+
+.matched-user-row:hover {
+  background: var(--zl-bg-subtle);
+}
+
+.matched-user-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-decoration: none;
+}
+
+.matched-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--zl-border);
+}
+
+.matched-meta {
+  min-width: 0;
+}
+
+.matched-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.matched-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--zl-text-primary);
+}
+
+.matched-id {
+  font-size: 12px;
+  color: var(--zl-text-muted);
+}
+
+.matched-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--zl-blue-soft);
+  color: var(--zl-blue);
+}
+
+.matched-bio {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--zl-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.matched-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mini-follow-btn,
+.mini-chat-btn {
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.mini-follow-btn {
+  border: 1px solid var(--zl-blue);
+  background: var(--zl-blue);
+  color: #ffffff;
+}
+
+.mini-follow-btn:hover:not(:disabled) {
+  background: var(--zl-blue-hover);
+}
+
+.mini-follow-btn.active {
+  border-color: var(--zl-border-strong);
+  background: #ffffff;
+  color: var(--zl-text-secondary);
+}
+
+.mini-chat-btn {
+  border: 1px solid var(--zl-border-strong);
+  background: #ffffff;
+  color: var(--zl-text-primary);
+}
+
+.mini-chat-btn:hover:not(:disabled) {
+  border-color: var(--zl-blue);
+  color: var(--zl-blue);
+}
+
+.self-badge {
+  font-size: 12px;
+  color: var(--zl-text-muted);
+  padding: 0 8px;
 }
 
 /* 开放式主阅读流：零外框，直接铺在纯白平面上 */

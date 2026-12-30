@@ -12,7 +12,8 @@ export const updateCover = (chatNumber, coverUrl) =>
 
 export const uploadImage = (formData) =>
   axios.post('/upload/image', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000
   })
 
 export const checkUserAccount = (account) => axios.get('/user/check', { params: { account } })
@@ -20,6 +21,11 @@ export const getSessionUser = (targetUserId) =>
   axios.get('/user/session', { params: { targetUserId } })
 
 export const bindEmail = (payload) => axios.post('/user/bind', payload)
+export const searchUsers = (keyword, limit = 12) =>
+  axios.get('/user/search', { params: { keyword, limit } })
+export const getPrivacySettings = () => axios.get('/user/privacy')
+export const updatePrivacySettings = (dmPolicy) =>
+  axios.put('/user/privacy', { dmPolicy })
 export const getFollowing = (userId) => axios.get('/user/following', { params: { userId } })
 export const getFollowers = (userId) => axios.get('/user/followers', { params: { userId } })
 export const followUser = (followedId) => axios.post(`/user/follow/${followedId}`)

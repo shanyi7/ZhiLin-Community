@@ -16,4 +16,8 @@ public class ChatSession {
     private Instant lastActiveTime;
     private String contactAvatarUrl;
     private String contactNickname;
+    private String contactChatNumber;
+    private Boolean isFollowing;
+    private Boolean isFollowedBy;
+    private Boolean isMutual;
 }

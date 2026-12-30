@@ -3,6 +3,7 @@ package com.zhilin.community.mapper;
 import com.zhilin.community.pojo.follows.FollowingData;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -12,6 +13,9 @@ public interface FollowsMapper {
     List<FollowingData> getFollowingData(@Param("userId") int userId, @Param("viewerId") int viewerId);
 
     List<FollowingData> getFansData(@Param("userId") int userId, @Param("viewerId") int viewerId);
+
+    @Select("SELECT EXISTS(SELECT 1 FROM userfollows WHERE follower_id = #{followerId} AND followed_id = #{followedId})")
+    boolean existsFollow(@Param("followerId") int followerId, @Param("followedId") int followedId);
 
     int addFollowData(int followerId, int followedId);
 

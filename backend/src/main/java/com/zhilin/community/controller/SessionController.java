@@ -6,6 +6,7 @@ import com.zhilin.community.pojo.page.PageParam;
 import com.zhilin.community.pojo.session.SessionCreateRequest;
 import com.zhilin.community.security.AuthUser;
 import com.zhilin.community.security.CurrentUser;
+import com.zhilin.community.service.ChatPermissionService;
 import com.zhilin.community.service.ChatSessionService;
 import com.zhilin.community.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class SessionController {
     private final ChatSessionService sessionService;
+    private final ChatPermissionService chatPermissionService;
     private final UserService userService;
 
     @GetMapping
@@ -29,6 +31,11 @@ public class SessionController {
         return Result.success(sessionService.getUserSessions(currentUser.userId().longValue(), new PageParam(pageNum, pageSize)));
     }
 
+    @GetMapping("/permission")
+    public Result getChatPermission(@CurrentUser AuthUser currentUser, @RequestParam Integer contactId) {
+        return Result.success(chatPermissionService.evaluate(currentUser.userId(), contactId));
+    }
+
     @PutMapping("/reset-unread")
     public Result resetUnread(@CurrentUser AuthUser currentUser, @RequestParam String sessionId) {
         if (sessionId == null || !sessionId.startsWith(currentUser.userId() + "_")) {
@@ -36,6 +43,15 @@ public class SessionController {
         }
         sessionService.resetUnreadCount(sessionId);
         return Result.success();
+    }
+
+    @DeleteMapping("/{sessionId}")
+    public Result deleteSession(@CurrentUser AuthUser currentUser, @PathVariable String sessionId) {
+        if (sessionId == null || !sessionId.startsWith(currentUser.userId() + "_")) {
+            return Result.error("无权删除该会话");
+        }
+        sessionService.deleteUserSession(sessionId, currentUser.userId());
+        return Result.success("会话已移除");
     }
 
     @PostMapping("/create")
@@ -52,6 +68,7 @@ public class SessionController {
             return Result.error("目标联系人不存在");
         }
 
+        // 仅在发起方侧创建本地会话，接收方将在真正收到首条有效消息时自动生成会话，避免“空白会话骚扰”
         String sessionId = userId + "_" + contactId;
         ChatSession existSession = sessionService.selectChatSession(sessionId);
         if (existSession != null) {
@@ -61,14 +78,6 @@ public class SessionController {
             buildSession(userId, contactId, sessionId);
         } catch (DuplicateKeyException ignored) {
             // 并发创建幂等容错
-        }
-
-        String receiverSessionId = contactId + "_" + userId;
-        if (sessionService.selectChatSession(receiverSessionId) == null) {
-            try {
-                buildSession(contactId, userId, receiverSessionId);
-            } catch (DuplicateKeyException ignored) {
-            }
         }
         return Result.success(sessionId);
     }

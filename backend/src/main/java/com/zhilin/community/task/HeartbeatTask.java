@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class HeartbeatTask {
 
-    private static final long TIMEOUT_MILLIS = 90_000L;
+    private static final long TIMEOUT_MILLIS = 180_000L;
 
     private final SessionManager sessionManager;
 

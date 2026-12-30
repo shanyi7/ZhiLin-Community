@@ -5,6 +5,7 @@ import com.zhilin.community.pojo.Result;
 import com.zhilin.community.security.AuthUser;
 import com.zhilin.community.security.CurrentUserArgumentResolver;
 import com.zhilin.community.security.TokenRevocationService;
+import com.zhilin.community.service.PresenceService;
 import com.zhilin.community.utils.JwtUtils;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,6 +44,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
 
     private final ObjectMapper objectMapper;
     private final TokenRevocationService tokenRevocationService;
+    private final PresenceService presenceService;
 
     @Override
     public boolean preHandle(HttpServletRequest request,
@@ -106,7 +108,16 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
         request.setAttribute("currentUserId", userId);
         request.setAttribute("currentChatNumber", chatNumber);
         request.setAttribute("currentUserRole", authUser.role());
+
+        // 普通用户在站内发起任意已认证业务请求时自动节流续期在线状态（跳过退出登录与在线状态接口本身）
+        if (!authUser.isAdmin() && shouldTouchPresence(uri)) {
+            presenceService.touchPresence(userId.longValue());
+        }
         return true;
+    }
+
+    private boolean shouldTouchPresence(String uri) {
+        return !"/logout".equals(uri) && !uri.startsWith("/presence/");
     }
 
     private boolean isPublicReadRequest(String method, String uri) {

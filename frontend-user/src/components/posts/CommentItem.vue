@@ -36,7 +36,9 @@
             <p v-else-if="comment.hasParentReply" class="reply-text">回复
                 <span class="reply-author muted">@{{ comment.replyTo || '原评论用户' }}</span>：
             </p>
-            <p class="comment-text" :class="{ 'inline-comment': comment.hasParentReply }">{{ comment.content }}</p>
+            <p class="comment-text" :class="{ 'inline-comment': comment.hasParentReply }">
+                <RichTextContent :text="comment.content" :emoji-size="20" />
+            </p>
 
             <div class="comment-meta">
                 <span class="comment-time">
@@ -104,6 +106,7 @@ import { formatTime } from '@/utils/helpers'
 import { LikeFilled, LikeOutlined, MoreOutlined, WarningOutlined } from '@ant-design/icons-vue'
 import { ChatDotRound } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import RichTextContent from '@/components/common/RichTextContent.vue'
 import UserProfileCard from './UserProfileCard.vue'
 import CommentInput from './CommentInput.vue'
 import { followUser, unfollowUser, getSessionUser } from '@/api/user'

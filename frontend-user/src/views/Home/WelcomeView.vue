@@ -331,7 +331,9 @@
                           v-if="activeSpotlight.images && activeSpotlight.images.length === 1"
                           class="memo-single-row"
                         >
-                          <p class="memo-excerpt single-side">{{ activeSpotlight.content }}</p>
+                          <p class="memo-excerpt single-side">
+                            <RichTextContent :text="activeSpotlight.content" :emoji-size="18" />
+                          </p>
                           <img
                             :src="activeSpotlight.images[0]"
                             alt=""
@@ -345,7 +347,7 @@
                             class="memo-excerpt"
                             :class="{ 'text-only': !(activeSpotlight.images && activeSpotlight.images.length) }"
                           >
-                            {{ activeSpotlight.content }}
+                            <RichTextContent :text="activeSpotlight.content" :emoji-size="18" />
                           </p>
 
                           <div
@@ -529,6 +531,7 @@ import {
   Mouse,
   X
 } from 'lucide-vue-next'
+import RichTextContent from '@/components/common/RichTextContent.vue'
 import BrandMark from '@/components/common/BrandMark.vue'
 import HeroPaperPlane from '@/components/common/HeroPaperPlane.vue'
 import PostList from '@/components/posts/PostList.vue'

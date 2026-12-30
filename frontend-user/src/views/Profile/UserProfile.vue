@@ -60,7 +60,30 @@
         />
 
         <div class="head-actions">
-          <el-button v-if="isOwnProfile" @click="router.push('/hub/profile/edit')">编辑资料</el-button>
+          <template v-if="isOwnProfile">
+            <el-button @click="router.push('/hub/profile/edit')">编辑资料</el-button>
+          </template>
+          <template v-else>
+            <el-button
+              :type="state.relation.isFollowing ? 'default' : 'primary'"
+              :loading="state.followLoading"
+              :disabled="!profileUserId"
+              @click="handleToggleFollow"
+            >
+              <ArrowLeftRight v-if="state.relation.isMutual" :size="14" class="btn-ic" />
+              <Check v-else-if="state.relation.isFollowing" :size="14" class="btn-ic" />
+              <UserPlus v-else :size="14" class="btn-ic" />
+              <span>{{ followButtonLabel }}</span>
+            </el-button>
+            <el-button
+              :loading="state.chatLoading"
+              :disabled="!profileUserId"
+              @click="handleStartMessage"
+            >
+              <MessageCircle :size="14" class="btn-ic" />
+              <span>发私信</span>
+            </el-button>
+          </template>
           <el-button @click="copyLinkToClipboard">分享</el-button>
         </div>
       </div>
@@ -70,6 +93,8 @@
           <h1 class="nickname">{{ state.userInfo.nickname }}</h1>
           <span v-if="state.userInfo.gender === 'female'" class="gender-tag female">女</span>
           <span v-else-if="state.userInfo.gender === 'male'" class="gender-tag male">男</span>
+          <span v-if="!isOwnProfile && state.relation.isMutual" class="relation-pill mutual">互相关注</span>
+          <span v-else-if="!isOwnProfile && state.relation.isFollowedBy" class="relation-pill">关注了你</span>
           <button type="button" class="id-btn" title="点击复制账号" @click="copyCommunityId">
             @{{ chatNumber }}
           </button>
@@ -118,9 +143,10 @@ import { ref, reactive, onMounted, computed, watch, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Camera } from '@element-plus/icons-vue'
-import { ImagePlus } from 'lucide-vue-next'
+import { ImagePlus, UserPlus, Check, ArrowLeftRight, MessageCircle } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
-import { getUserProfile, getUserStats, uploadImage, updateAvatar } from '@/api/user'
+import { getUserProfile, getUserStats, uploadImage, updateAvatar, followUser, unfollowUser } from '@/api/user'
+import { checkSession, createSession } from '@/api/chat'
 import UserProfileDetails from './UserProfileDetails.vue'
 import UserPosts from './UserPosts.vue'
 import UserFollowing from './UserFollowing.vue'
@@ -155,7 +181,17 @@ const state = reactive({
     coverUrl: ''
   },
   stats: { following: 0, followers: 0, points: 0, likes: 0, views: 0 },
+  relation: { isFollowing: false, isFollowedBy: false, isMutual: false },
+  followLoading: false,
+  chatLoading: false,
   loading: false
+})
+
+const followButtonLabel = computed(() => {
+  if (state.relation.isMutual) return '互相关注'
+  if (state.relation.isFollowing) return '已关注'
+  if (state.relation.isFollowedBy) return '回关'
+  return '关注'
 })
 
 const profileUserId = computed(() =>
@@ -186,6 +222,11 @@ const loadUserProfile = async () => {
         gender: data.gender || 'unknown',
         avatarUrl: data.avatarUrl || defaultAvatar,
         coverUrl: data.coverUrl || ''
+      }
+      state.relation = {
+        isFollowing: Boolean(data.isFollowing),
+        isFollowedBy: Boolean(data.isFollowedBy),
+        isMutual: Boolean(data.isMutual)
       }
       if (isOwnProfile.value) {
         userStore.updateProfile({
@@ -224,6 +265,63 @@ const loadUserStats = async () => {
 const handleCoverUpdated = (newCoverUrl) => {
   state.userInfo.coverUrl = newCoverUrl || ''
   userStore.updateCover(newCoverUrl || '')
+}
+
+const handleToggleFollow = async () => {
+  const targetId = profileUserId.value
+  if (!targetId || state.followLoading || isOwnProfile.value) return
+  state.followLoading = true
+  const wasFollowing = state.relation.isFollowing
+  try {
+    if (wasFollowing) {
+      await unfollowUser(targetId)
+      state.relation.isFollowing = false
+      state.relation.isMutual = false
+      state.stats.followers = Math.max(0, (state.stats.followers || 0) - 1)
+      ElMessage.success('已取消关注')
+    } else {
+      await followUser(targetId)
+      state.relation.isFollowing = true
+      state.relation.isMutual = Boolean(state.relation.isFollowedBy)
+      state.stats.followers = (state.stats.followers || 0) + 1
+      ElMessage.success(state.relation.isMutual ? '已互相关注，现可自由畅聊' : '关注成功')
+    }
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('操作失败，请稍后重试')
+    }
+  } finally {
+    state.followLoading = false
+  }
+}
+
+const handleStartMessage = async () => {
+  const targetId = profileUserId.value
+  if (!targetId || state.chatLoading || isOwnProfile.value) return
+  state.chatLoading = true
+  try {
+    const checkRes = await checkSession(targetId)
+    let sessionId = checkRes?.data?.id
+    if (!sessionId) {
+      const createRes = await createSession(targetId)
+      sessionId = createRes?.data
+    }
+    if (!sessionId) {
+      ElMessage.error('创建对话失败，请稍后重试')
+      return
+    }
+    router.push({
+      name: 'Whisper',
+      params: { chatNumber: userStore.userInfo.chatNumber },
+      query: { sessionId }
+    })
+  } catch (err) {
+    if (!err?.isAxiosError && err?.message !== 'NOT_LOGIN') {
+      ElMessage.error('发起私信失败')
+    }
+  } finally {
+    state.chatLoading = false
+  }
 }
 
 const handleAvatarPresetUpdated = (newAvatarUrl) => {
@@ -405,8 +503,27 @@ onMounted(async () => {
 
 .head-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding-bottom: 6px;
+}
+
+.btn-ic {
+  margin-right: 5px;
+}
+
+.relation-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--zl-bg-subtle);
+  color: var(--zl-text-secondary);
+}
+
+.relation-pill.mutual {
+  background: var(--zl-blue-soft);
+  color: var(--zl-blue);
 }
 
 .identity-block {

@@ -23,7 +23,7 @@ public class WebConfig implements WebMvcConfigurer {
     private final LoginCheckInterceptor loginCheckInterceptor;
     private final CurrentUserArgumentResolver currentUserArgumentResolver;
 
-    @Value("${app.cors.allowed-origin-patterns:http://localhost:2107,http://localhost:4869}")
+    @Value("${app.cors.allowed-origin-patterns:http://localhost:*,http://127.0.0.1:*,https://*.trycloudflare.com,https://*.cpolar.cn,https://*.cpolar.top}")
     private String allowedOriginPatterns;
 
     @Value("${app.upload.local-dir:uploads}")

@@ -11,10 +11,8 @@ import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import java.security.Principal;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
@@ -37,6 +35,11 @@ public class SessionManager {
                     "web",
                     System.currentTimeMillis()
             ));
+            try {
+                presenceService.refreshPresence(Long.parseLong(user.getName()));
+            } catch (Exception e) {
+                log.debug("刷新 WebSocket 用户 {} 在线状态失败: {}", user.getName(), e.getMessage());
+            }
             log.debug("WebSocket session connected: sessionId={}, userId={}", sessionId, user.getName());
         }
     }
@@ -46,10 +49,9 @@ public class SessionManager {
         String sessionId = event.getSessionId();
         if (sessionId != null) {
             SessionState removed = sessionMap.remove(sessionId);
-            if (removed != null && removed.getUserId() != null) {
-                markOfflineIfNoOtherSessions(removed.getUserId());
-            }
-            log.debug("WebSocket session disconnected: sessionId={}", sessionId);
+            // 仅清理聊天 WebSocket 会话，不直接抹除全站在线态（用户离开私信页逛广场/换封面或刷新页面仍处于在线态）
+            log.debug("WebSocket session disconnected: sessionId={}, userId={}",
+                    sessionId, removed != null ? removed.getUserId() : null);
         }
     }
 
@@ -72,32 +74,15 @@ public class SessionManager {
 
     public int removeExpiredSessions(long timeoutMillis) {
         long now = System.currentTimeMillis();
-        List<String> expiredUserIds = new ArrayList<>();
         int removed = 0;
         for (var entry : sessionMap.entrySet()) {
             if ((now - entry.getValue().getLastActive()) > timeoutMillis) {
                 if (sessionMap.remove(entry.getKey(), entry.getValue())) {
                     removed++;
-                    if (entry.getValue().getUserId() != null) {
-                        expiredUserIds.add(entry.getValue().getUserId());
-                    }
                 }
             }
         }
-        expiredUserIds.stream().distinct().forEach(this::markOfflineIfNoOtherSessions);
         return removed;
-    }
-
-    private void markOfflineIfNoOtherSessions(String userIdStr) {
-        boolean stillConnected = sessionMap.values().stream()
-                .anyMatch(s -> userIdStr.equals(s.getUserId()));
-        if (!stillConnected) {
-            try {
-                presenceService.updatePresence(Long.parseLong(userIdStr), false);
-            } catch (Exception e) {
-                log.debug("清理用户 {} 离线状态失败: {}", userIdStr, e.getMessage());
-            }
-        }
     }
 
     public Collection<SessionState> getSessions() {

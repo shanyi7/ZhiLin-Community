@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zhilin.community.security.AuthUser;
 import com.zhilin.community.security.CurrentUserArgumentResolver;
 import com.zhilin.community.security.TokenRevocationService;
+import com.zhilin.community.service.PresenceService;
 import com.zhilin.community.utils.JwtUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,11 +29,14 @@ class LoginCheckInterceptorTest {
     @Mock
     private TokenRevocationService tokenRevocationService;
 
+    @Mock
+    private PresenceService presenceService;
+
     private LoginCheckInterceptor interceptor;
 
     @BeforeEach
     void setUp() {
-        interceptor = new LoginCheckInterceptor(new ObjectMapper(), tokenRevocationService);
+        interceptor = new LoginCheckInterceptor(new ObjectMapper(), tokenRevocationService, presenceService);
     }
 
     @Test
@@ -93,5 +99,37 @@ class LoginCheckInterceptorTest {
         assertThat(authUser.userId()).isEqualTo(17);
         assertThat(authUser.chatNumber()).isEqualTo("20258422");
         assertThat(authUser.isAdmin()).isTrue();
+        verify(presenceService, never()).touchPresence(any());
+    }
+
+    @Test
+    void preHandle_TouchesPresenceForNormalUserRequests() throws Exception {
+        String userToken = JwtUtils.generateJwt(Map.of("id", 2, "chat_number", "9103117485", "role", "user"));
+        when(tokenRevocationService.isRevoked(eq(userToken), any())).thenReturn(false);
+
+        MockHttpServletRequest req = new MockHttpServletRequest("PUT", "/user/update-cover/9103117485");
+        req.addHeader("Authorization", "Bearer " + userToken);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        boolean allowed = interceptor.preHandle(req, res, new Object());
+
+        assertThat(allowed).isTrue();
+        verify(presenceService).touchPresence(2L);
+    }
+
+    @Test
+    void preHandle_SkipsPresenceTouchOnLogoutAndPresenceEndpoints() throws Exception {
+        String userToken = JwtUtils.generateJwt(Map.of("id", 2, "chat_number", "9103117485", "role", "user"));
+        when(tokenRevocationService.isRevoked(eq(userToken), any())).thenReturn(false);
+
+        MockHttpServletRequest logoutReq = new MockHttpServletRequest("POST", "/logout");
+        logoutReq.addHeader("Authorization", "Bearer " + userToken);
+        assertThat(interceptor.preHandle(logoutReq, new MockHttpServletResponse(), new Object())).isTrue();
+
+        MockHttpServletRequest presenceReq = new MockHttpServletRequest("PUT", "/presence/2");
+        presenceReq.addHeader("Authorization", "Bearer " + userToken);
+        assertThat(interceptor.preHandle(presenceReq, new MockHttpServletResponse(), new Object())).isTrue();
+
+        verify(presenceService, never()).touchPresence(any());
     }
 }

@@ -15,6 +15,8 @@ public interface FollowService {
 
     List<FollowingData> getFansData(int userId, int viewerId);
 
+    boolean isFollowing(int followerId, int followedId);
+
 
     /**
      * 添加关注关系数据

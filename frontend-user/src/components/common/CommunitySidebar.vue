@@ -66,7 +66,9 @@
         >
           <span class="rank-idx" :class="`r-${index + 1}`">0{{ index + 1 }}</span>
           <div class="rank-info">
-            <div class="rank-text">{{ post.content || '[图文分享]' }}</div>
+            <div class="rank-text">
+              <RichTextContent :text="post.content || '[图文分享]'" :emoji-size="16" />
+            </div>
             <div class="rank-meta">
               {{ post.nickname || '匿名' }} · {{ post.likes || 0 }} 赞同
             </div>
@@ -144,6 +146,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Flame, Megaphone, ChevronRight, UserPlus, ArrowRight, LogIn } from 'lucide-vue-next'
+import RichTextContent from '@/components/common/RichTextContent.vue'
 import { useUserStore } from '@/stores/user'
 import { getUserStats } from '@/api/user'
 import { getDeclarations } from '@/api/notify'

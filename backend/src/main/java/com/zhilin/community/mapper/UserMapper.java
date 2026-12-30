@@ -2,6 +2,7 @@ package com.zhilin.community.mapper;
 
 import com.zhilin.community.pojo.database.Information;
 import com.zhilin.community.pojo.database.User;
+import com.zhilin.community.pojo.follows.FollowingData;
 import com.zhilin.community.pojo.reset.ResetRequest;
 import com.zhilin.community.pojo.user.UpdateForm;
 import org.apache.ibatis.annotations.Mapper;
@@ -91,4 +92,14 @@ public interface UserMapper {
 
     @Select("SELECT * FROM users WHERE chat_number = #{chatNumber} AND role = 'admin'")
     User checkAdminByChatNumber(String chatNumber);
+
+    @Select("SELECT COALESCE(dm_policy, 'all') FROM information WHERE user_id = #{userId}")
+    String getDmPolicyByUserId(@Param("userId") int userId);
+
+    @Update("UPDATE information SET dm_policy = #{dmPolicy} WHERE user_id = #{userId}")
+    boolean updateDmPolicy(@Param("userId") int userId, @Param("dmPolicy") String dmPolicy);
+
+    List<FollowingData> searchUsers(@Param("keyword") String keyword,
+                                    @Param("viewerId") int viewerId,
+                                    @Param("limit") int limit);
 }

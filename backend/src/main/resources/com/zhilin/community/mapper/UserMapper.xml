@@ -89,4 +89,35 @@
         DELETE FROM users
         WHERE user_id = #{userId}
     </delete>
+
+    <select id="searchUsers" resultType="FollowingData">
+        SELECT u.user_id,
+               u.chat_number,
+               i.nickname,
+               i.avatar_url,
+               i.briefing,
+               i.following,
+               i.followers,
+               IF(fv.follower_id IS NOT NULL AND fr.follower_id IS NOT NULL, 1, 0) AS is_mutual,
+               IF(fv.follower_id IS NOT NULL, 1, 0) AS is_following
+        FROM users u
+        JOIN information i ON u.user_id = i.user_id
+        LEFT JOIN userfollows fv
+            ON fv.follower_id = #{viewerId}
+            AND fv.followed_id = u.user_id
+        LEFT JOIN userfollows fr
+            ON fr.follower_id = u.user_id
+            AND fr.followed_id = #{viewerId}
+        WHERE u.role != 'admin'
+          AND u.status NOT IN ('frozen', 'banned')
+          AND (
+              i.nickname LIKE CONCAT('%', #{keyword}, '%')
+              OR u.chat_number LIKE CONCAT('%', #{keyword}, '%')
+          )
+        ORDER BY (u.chat_number = #{keyword}) DESC,
+                 (fv.follower_id IS NOT NULL AND fr.follower_id IS NOT NULL) DESC,
+                 i.followers DESC,
+                 u.user_id ASC
+        LIMIT #{limit}
+    </select>
 </mapper>

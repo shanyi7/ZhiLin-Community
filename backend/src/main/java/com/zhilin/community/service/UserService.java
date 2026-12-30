@@ -1,6 +1,7 @@
 package com.zhilin.community.service;
 
 import com.zhilin.community.pojo.database.Information;
+import com.zhilin.community.pojo.follows.FollowingData;
 import com.zhilin.community.pojo.reset.ResetRequest;
 import com.zhilin.community.pojo.user.UpdateForm;
 import com.zhilin.community.pojo.database.User;
@@ -171,4 +172,10 @@ public interface UserService {
     void deleteAccountById(Integer userId);
 
     User checkAdminByChatNumber(String chatNumber);
+
+    String getDmPolicyByUserId(int userId);
+
+    boolean updateDmPolicy(int userId, String dmPolicy);
+
+    List<FollowingData> searchUsers(String keyword, int viewerId, int limit);
 }

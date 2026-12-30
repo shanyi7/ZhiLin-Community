@@ -88,7 +88,7 @@
         </div>
 
         <div class="text-block" @click="openDetail(post.id)">
-          <p class="post-text">{{ post.content }}</p>
+          <p class="post-text"><RichTextContent :text="post.content" :emoji-size="21" /></p>
         </div>
 
         <div
@@ -147,6 +147,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MoreFilled, Delete } from '@element-plus/icons-vue'
 import { WarningOutlined } from '@ant-design/icons-vue'
+import RichTextContent from '@/components/common/RichTextContent.vue'
 import UserProfileCard from './UserProfileCard.vue'
 import PostActions from './PostActions.vue'
 import CommentSection from './CommentSection.vue'

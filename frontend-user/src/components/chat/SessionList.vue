@@ -9,31 +9,49 @@
         @update:model-value="$emit('update:searchKey', $event)"
       >
         <template #prefix>
-          <el-icon><Search /></el-icon>
+          <Search :size="14" :stroke-width="2" class="search-ic" />
         </template>
       </el-input>
-      <el-button type="primary" :icon="Edit" class="new-btn" @click="$emit('new-chat')">
-        新对话
-      </el-button>
+      <button type="button" class="new-btn" title="发起新私信" @click="$emit('new-chat')">
+        <SquarePen :size="14" :stroke-width="2.1" />
+        <span>新对话</span>
+      </button>
+    </div>
+
+    <div class="rail-filters" role="tablist">
+      <button
+        v-for="item in filterOptions"
+        :key="item.value"
+        type="button"
+        class="filter-chip"
+        :class="{ active: filterMode === item.value }"
+        @click="filterMode = item.value"
+      >
+        {{ item.label }}
+      </button>
     </div>
 
     <div v-if="loading" class="rail-skeleton">
-      <el-skeleton :rows="5" animated />
+      <el-skeleton :rows="6" animated />
     </div>
 
-    <div v-else-if="sessions.length === 0" class="rail-empty">
-      <p>暂无会话记录</p>
-      <el-button link type="primary" @click="$emit('new-chat')">发起第一段私信</el-button>
+    <div v-else-if="visibleSessions.length === 0" class="rail-empty">
+      <p>{{ filterMode === 'all' ? '暂无会话记录' : '当前筛选下暂无会话' }}</p>
+      <button type="button" class="empty-link-btn" @click="$emit('new-chat')">
+        找位同频好友聊聊
+      </button>
     </div>
 
     <div v-else class="session-list">
-      <button
-        v-for="chat in sessions"
+      <div
+        v-for="chat in visibleSessions"
         :key="chat.id"
-        type="button"
         class="session-item"
-        :class="{ active: activeSessionId === chat.id }"
+        :class="{ active: String(activeSessionId) === String(chat.id) }"
+        role="button"
+        tabindex="0"
         @click="$emit('select', chat.id)"
+        @keydown.enter="$emit('select', chat.id)"
       >
         <div class="avatar-wrap">
           <img
@@ -50,26 +68,39 @@
 
         <div class="session-body">
           <div class="session-top">
-            <span class="session-name">{{ chat.contactNickname || '社区用户' }}</span>
+            <div class="name-group">
+              <span class="session-name">{{ chat.contactNickname || '社区用户' }}</span>
+              <span v-if="chat.isMutual" class="mutual-dot-tag">互关</span>
+            </div>
             <span class="session-time">{{ formatTime(chat.lastActiveTime) }}</span>
           </div>
           <div class="session-bottom">
-            <span class="session-preview">{{ chat.lastMessage || '暂无消息' }}</span>
+            <span class="session-preview">{{ chat.lastMessage || '还没有发送消息' }}</span>
             <span v-if="chat.unreadCount > 0" class="unread-pill">
               {{ chat.unreadCount > 99 ? '99+' : chat.unreadCount }}
             </span>
           </div>
         </div>
-      </button>
+
+        <button
+          type="button"
+          class="remove-session-btn"
+          title="移除此会话"
+          @click.stop="$emit('delete-session', chat)"
+        >
+          <Trash2 :size="13.5" :stroke-width="2" />
+        </button>
+      </div>
     </div>
   </aside>
 </template>
 
 <script setup>
-import { Search, Edit } from '@element-plus/icons-vue'
+import { ref, computed } from 'vue'
+import { Search, SquarePen, Trash2 } from 'lucide-vue-next'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
-defineProps({
+const props = defineProps({
   sessions: { type: Array, default: () => [] },
   activeSessionId: { type: [String, Number, null], default: null },
   presenceMap: { type: Object, default: () => ({}) },
@@ -78,13 +109,30 @@ defineProps({
   formatTime: { type: Function, required: true }
 })
 
-defineEmits(['select', 'new-chat', 'update:searchKey'])
+defineEmits(['select', 'new-chat', 'delete-session', 'update:searchKey'])
+
+const filterMode = ref('all')
+const filterOptions = [
+  { value: 'all', label: '全部' },
+  { value: 'unread', label: '未读' },
+  { value: 'mutual', label: '互关好友' }
+]
+
+const visibleSessions = computed(() => {
+  if (filterMode.value === 'unread') {
+    return props.sessions.filter((s) => (s.unreadCount || 0) > 0)
+  }
+  if (filterMode.value === 'mutual') {
+    return props.sessions.filter((s) => Boolean(s.isMutual))
+  }
+  return props.sessions
+})
 </script>
 
 <style scoped>
 .session-rail {
-  width: 310px;
-  background: var(--zl-bg-surface);
+  width: 316px;
+  background: #ffffff;
   border-right: 1px solid var(--zl-border);
   display: flex;
   flex-direction: column;
@@ -92,8 +140,7 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
 }
 
 .rail-toolbar {
-  padding: 14px;
-  border-bottom: 1px solid var(--zl-border-light);
+  padding: 14px 14px 10px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -102,12 +149,70 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
 .rail-search :deep(.el-input__wrapper) {
   background: var(--zl-bg-subtle);
   box-shadow: none !important;
-  border-radius: var(--zl-radius-sm);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.rail-search :deep(.el-input__wrapper.is-focus),
+.rail-search :deep(.el-input__wrapper:hover) {
+  background: #ffffff;
+  border-color: var(--zl-blue-border);
+}
+
+.search-ic {
+  color: var(--zl-text-muted);
 }
 
 .new-btn {
   flex-shrink: 0;
-  padding: 8px 12px !important;
+  height: 32px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 7px;
+  background: var(--zl-blue);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.new-btn:hover {
+  background: var(--zl-blue-hover);
+}
+
+.rail-filters {
+  padding: 0 14px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--zl-border-light);
+}
+
+.filter-chip {
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--zl-text-muted);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.filter-chip:hover {
+  color: var(--zl-text-primary);
+  background: var(--zl-bg-subtle);
+}
+
+.filter-chip.active {
+  background: var(--zl-blue-soft);
+  color: var(--zl-blue);
 }
 
 .rail-skeleton {
@@ -115,27 +220,43 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
 }
 
 .rail-empty {
-  padding: 40px 16px;
+  padding: 48px 16px;
   text-align: center;
   font-size: 13px;
   color: var(--zl-text-muted);
 }
 
+.rail-empty p {
+  margin: 0 0 10px;
+}
+
+.empty-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--zl-blue);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .session-list {
   flex: 1;
   overflow-y: auto;
-  padding: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .session-item {
+  position: relative;
   width: 100%;
-  border: none;
-  border-left: 3px solid transparent;
+  border-radius: 9px;
   background: transparent;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 11px;
+  padding: 10px 12px;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.15s;
@@ -146,8 +267,7 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
 }
 
 .session-item.active {
-  background: var(--zl-primary-soft);
-  border-left-color: var(--zl-primary);
+  background: var(--zl-blue-softer);
 }
 
 .avatar-wrap {
@@ -156,8 +276,8 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
 }
 
 .session-avatar {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid var(--zl-border);
@@ -166,12 +286,12 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
 
 .presence-dot {
   position: absolute;
-  right: 1px;
-  bottom: 1px;
+  right: 0;
+  bottom: 0;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 2px solid #ffffff;
 }
 
 .presence-dot.online {
@@ -179,7 +299,7 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
 }
 
 .presence-dot.offline {
-  background: #c5c9c3;
+  background: #cbd5e1;
 }
 
 .session-body {
@@ -195,23 +315,41 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
   gap: 8px;
 }
 
+.name-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
 .session-name {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--zl-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.mutual-dot-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--zl-blue-soft);
+  color: var(--zl-blue);
+}
+
 .session-time {
   font-size: 11px;
   color: var(--zl-text-muted);
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .session-bottom {
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .session-preview {
@@ -227,20 +365,48 @@ defineEmits(['select', 'new-chat', 'update:searchKey'])
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: var(--zl-radius-pill);
-  background: var(--zl-primary);
-  color: #fff;
+  border-radius: 99px;
+  background: var(--zl-coral);
+  color: #ffffff;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
+.remove-session-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--zl-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.session-item:hover .remove-session-btn {
+  opacity: 1;
+}
+
+.remove-session-btn:hover {
+  color: var(--zl-danger);
+  background: #fef2f2;
+}
+
 @media (max-width: 820px) {
   .session-rail {
     width: 100%;
-    max-height: 240px;
+    max-height: 260px;
     border-right: none;
     border-bottom: 1px solid var(--zl-border);
   }

@@ -11,19 +11,12 @@
 
     <div class="input-footer">
       <div class="action-bar">
-        <el-popover v-model:visible="showEmojiPicker" placement="bottom" :width="300" trigger="click">
-          <template #reference>
-            <el-button link class="content-btn">
-              <SmileOutlined style="font-size: 20px;" />
-              <span class="emoji-text">表情</span>
-            </el-button>
-          </template>
-          <div class="emoji-picker">
-            <span v-for="(emoji, index) in emojis" :key="index" class="emoji-item" @click="insertEmoji(emoji)">
-              {{ emoji }}
-            </span>
-          </div>
-        </el-popover>
+        <EmojiPicker
+          placement="bottom-start"
+          trigger-text="表情"
+          trigger-variant="bar"
+          @select="insertEmoji"
+        />
       </div>
 
       <div class="comment-tools">
@@ -36,9 +29,10 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { SmileOutlined } from '@ant-design/icons-vue'
+import { ref, computed, nextTick } from 'vue'
 import { Promotion } from '@element-plus/icons-vue'
+import EmojiPicker from '@/components/common/EmojiPicker.vue'
+import { insertTextAtCursor } from '@/constants/emojis'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
 const props = defineProps({
@@ -52,19 +46,6 @@ const props = defineProps({
 
 const emit = defineEmits(['submit'])
 
-const emojis = [
-  '😀', '😁', '😂', '🤣', '😃', '😄', '😅', '😇', '😉', '😊',
-  '🙂', '😍', '🥰', '😘', '😋', '😛', '😜', '🤪', '😝', '🤑',
-  '👍', '👎', '👌', '✌️', '🤞', '🤟', '🤘', '🤙', '👋', '👏',
-  '🙌', '👐', '✋', '💪', '🦾', '🦿', '🦵', '🦶',
-  '🎉', '✨', '❤️', '🔥', '💡', '💯', '🎁', '🎈', '🎂', '🎃',
-  '🎄', '🎆', '🎇', '🎗️', '🎖️', '🏆', '🏅', '🥇', '🥈', '🥉',
-  '🌞', '🌝', '🌛', '🌜', '🌚', '🌕', '🌖', '🌗', '🌘', '🌑',
-  '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯',
-  '🚀', '💎', '📌', '📍', '✅', '❌', '⭕', '❎', '➡️', '⬅️',
-  '💤', '🚫', '⚠️', '⚡', '🌀', '💨', '🌈', '🌊', '🎯', '⚽'
-]
-const showEmojiPicker = ref(false)
 const inputRef = ref(null)
 const content = ref('')
 
@@ -75,8 +56,14 @@ const inputPlaceholder = computed(() => {
 })
 
 const insertEmoji = (emoji) => {
-  content.value += emoji
-  showEmojiPicker.value = false
+  const { value, cursor, el } = insertTextAtCursor(inputRef.value, content.value, emoji)
+  content.value = value
+  nextTick(() => {
+    if (el && typeof el.setSelectionRange === 'function') {
+      el.focus()
+      el.setSelectionRange(cursor, cursor)
+    }
+  })
 }
 
 const handleEnterKey = (e) => {

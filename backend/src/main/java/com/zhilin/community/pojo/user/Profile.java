@@ -15,4 +15,7 @@ public class Profile {
     private String coverUrl;        //主页封面URL
     private String gender;          //性别
     private String briefing;        //简介
+    private Boolean isFollowing;    //当前查看者是否已关注该用户
+    private Boolean isFollowedBy;   //该用户是否关注了当前查看者
+    private Boolean isMutual;       //是否互相关注
 }

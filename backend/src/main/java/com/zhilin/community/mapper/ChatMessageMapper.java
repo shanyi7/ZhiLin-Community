@@ -39,4 +39,7 @@ public interface ChatMessageMapper {
     @Update("UPDATE chat_message SET status = 'READ' " +
             "WHERE receiver_id = #{userId} AND sender_id = #{contactId} AND status = 'DELIVERED'")
     int markMessagesRead(@Param("userId") Long userId, @Param("contactId") Long contactId);
+
+    @Select("SELECT COUNT(*) FROM chat_message WHERE sender_id = #{senderId} AND receiver_id = #{receiverId}")
+    int countMessagesBetween(@Param("senderId") int senderId, @Param("receiverId") int receiverId);
 }

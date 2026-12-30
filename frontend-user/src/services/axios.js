@@ -4,7 +4,7 @@ import router from '@/router'
 
 const service = axios.create({
     baseURL: process.env.VUE_APP_API_PREFIX || '/api',
-    timeout: 10000,
+    timeout: 20000,
     withCredentials: true,
 })
 

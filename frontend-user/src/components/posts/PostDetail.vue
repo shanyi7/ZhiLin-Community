@@ -49,7 +49,7 @@
         </div>
 
         <div class="post-content">
-          <p class="post-text">{{ post.content }}</p>
+          <p class="post-text"><RichTextContent :text="post.content" :emoji-size="22" /></p>
 
           <div
             v-if="post.images?.length"
@@ -116,6 +116,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Compass, LogIn, UserPlus } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
+import RichTextContent from '@/components/common/RichTextContent.vue'
 import BrandMark from '@/components/common/BrandMark.vue'
 import PostActions from './PostActions.vue'
 import CommentSection from './CommentSection.vue'

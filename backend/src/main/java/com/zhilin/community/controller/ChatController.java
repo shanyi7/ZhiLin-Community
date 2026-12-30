@@ -3,6 +3,7 @@ package com.zhilin.community.controller;
 import com.zhilin.community.pojo.database.ChatMessage;
 import com.zhilin.community.pojo.message.MessageRequest;
 import com.zhilin.community.service.ChatMessageService;
+import com.zhilin.community.service.ChatPermissionService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -22,6 +23,8 @@ public class ChatController {
 
     @Autowired
     private ChatMessageService chatService;
+    @Autowired
+    private ChatPermissionService chatPermissionService;
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
 
@@ -51,6 +54,24 @@ public class ChatController {
         Integer senderIdInt = Integer.valueOf(principal.getName());
         if (senderIdInt.equals(messageRequest.getReceiverId())) {
             return;
+        }
+
+        MessageRequest.MessageType msgType = messageRequest.getMessageType() != null
+                ? messageRequest.getMessageType()
+                : MessageRequest.MessageType.TEXT;
+        if (chatPermissionService != null) {
+            String blockReason = chatPermissionService.checkSendAllowed(senderIdInt, messageRequest.getReceiverId(), msgType);
+            if (blockReason != null) {
+                Map<String, Object> blockedAck = new HashMap<>();
+                blockedAck.put("tempId", messageRequest.getTempId());
+                blockedAck.put("status", "blocked");
+                blockedAck.put("reason", blockReason);
+                blockedAck.put("sessionId", senderIdInt + "_" + messageRequest.getReceiverId());
+                messagingTemplate.convertAndSendToUser(senderIdInt.toString(), "/queue/ack", blockedAck);
+                log.debug("[CHAT] 私信被规则拦截: sender={}, receiver={}, reason={}",
+                        senderIdInt, messageRequest.getReceiverId(), blockReason);
+                return;
+            }
         }
 
         ChatMessage chatMessage = buildChatMessage(messageRequest, senderIdInt);

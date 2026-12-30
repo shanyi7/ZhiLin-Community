@@ -28,6 +28,11 @@ public class FollowServiceImpl implements FollowService {
     }
 
     @Override
+    public boolean isFollowing(int followerId, int followedId) {
+        return followsMapper.existsFollow(followerId, followedId);
+    }
+
+    @Override
     public int addFollowData(int followerId, int followedId) {
         return followsMapper.addFollowData(followerId, followedId);
     }

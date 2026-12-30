@@ -9,6 +9,7 @@
       />
       <div class="composer-body">
         <el-input
+          ref="composerInputRef"
           v-model="postContent"
           placeholder="今天有什么好玩的事、脑洞或吐槽？发一条寻找同频共鸣..."
           type="textarea"
@@ -45,24 +46,12 @@
 
     <div class="composer-bar">
       <div class="composer-tools">
-        <el-popover ref="emojiPopoverRef" placement="bottom-start" :width="304" trigger="click">
-          <template #reference>
-            <button type="button" class="tool-btn">
-              <Smile :size="16" :stroke-width="1.9" class="tool-icon" />
-              <span>表情</span>
-            </button>
-          </template>
-          <div class="emoji-picker">
-            <span
-              v-for="(emoji, index) in emojis"
-              :key="index"
-              class="emoji-item"
-              @click="insertEmoji(emoji)"
-            >
-              {{ emoji }}
-            </span>
-          </div>
-        </el-popover>
+        <EmojiPicker
+          placement="bottom-start"
+          trigger-text="表情"
+          trigger-variant="bar"
+          @select="insertEmoji"
+        />
 
         <el-upload
           action="#"
@@ -95,9 +84,11 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { Smile, ImagePlus, X, Send } from 'lucide-vue-next'
+import { ref, computed, nextTick } from 'vue'
+import { ImagePlus, X, Send } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
+import EmojiPicker from '@/components/common/EmojiPicker.vue'
+import { insertTextAtCursor } from '@/constants/emojis'
 import { useUserStore } from '@/stores/user'
 import { createPost, formatPost } from '@/api/post'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
@@ -105,19 +96,12 @@ import defaultAvatar from '@/assets/images/avatar/default.jpg'
 const userStore = useUserStore()
 const postContent = ref('')
 const previewImages = ref([])
-const emojiPopoverRef = ref(null)
+const composerInputRef = ref(null)
 const submitting = ref(false)
 
 const emit = defineEmits(['post-created'])
 
 const quickTags = ['日常趣事', '校园打卡', '随手拍', '今日想法']
-
-const emojis = [
-  '😂', '🤣', '😆', '😎', '🤩', '🥳', '🤔', '🫡', '🥹', '😭',
-  '👍', '🔥', '✨', '💯', '🎉', '💡', '🫶', '🤝', '💪', '👀',
-  '☕', '🧋', '🍜', '🎸', '📷', '🎮', '📚', '🏀', '🐶', '🐱',
-  '🌞', '🌈', '🚀', '⚡', '🎯', '📌', '❤️', '🧡', '💛', '💙'
-]
 
 const canSubmit = computed(() =>
   Boolean(postContent.value.trim() || previewImages.value.length > 0)
@@ -131,8 +115,14 @@ const appendTag = (tag) => {
 }
 
 const insertEmoji = (emoji) => {
-  postContent.value += emoji
-  emojiPopoverRef.value?.hide?.()
+  const { value, cursor, el } = insertTextAtCursor(composerInputRef.value, postContent.value, emoji)
+  postContent.value = value
+  nextTick(() => {
+    if (el && typeof el.setSelectionRange === 'function') {
+      el.focus()
+      el.setSelectionRange(cursor, cursor)
+    }
+  })
 }
 
 const handleImageSelect = (file) => {
