@@ -46,8 +46,8 @@
                 </span>
                 <div class="post-actions">
                     <el-button link class="like-btn" :class="{ 'liked': comment.liked }"
-                        @click="$emit('toggle-comment-like', { postId: postId, commentId: comment.id, kind: itemKind })">
-                        <div class="like-icon">
+                        @click="handleLikeClick">
+                        <div class="like-icon" :class="{ 'just-liked': justLiked }">
                             <LikeFilled v-if="comment.liked" />
                             <LikeOutlined v-else />
                         </div>
@@ -100,7 +100,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatTime } from '@/utils/helpers'
 import { LikeFilled, LikeOutlined, MoreOutlined, WarningOutlined } from '@ant-design/icons-vue'
@@ -141,6 +141,31 @@ const router = useRouter()
 const itemKind = computed(() => props.comment.kind || 'comment')
 
 const emit = defineEmits(['toggle-reply', 'toggle-comment-like', 'submit-reply', 'report', 'toggle-replies', 'load-replies'])
+
+const justLiked = ref(false)
+let likePopTimer = null
+
+const handleLikeClick = () => {
+    if (!props.comment?.liked && props.currentUser?.id) {
+        justLiked.value = false
+        clearTimeout(likePopTimer)
+        requestAnimationFrame(() => {
+            justLiked.value = true
+            likePopTimer = setTimeout(() => {
+                justLiked.value = false
+            }, 300)
+        })
+    }
+    emit('toggle-comment-like', {
+        postId: props.postId,
+        commentId: props.comment.id,
+        kind: itemKind.value
+    })
+}
+
+onBeforeUnmount(() => {
+    clearTimeout(likePopTimer)
+})
 
 const promptLogin = (action) => {
     ElMessage.info(`登录后即可${action}`)
@@ -370,27 +395,13 @@ const handleMessage = async (targetUserId) => {
 
     .like-icon {
         margin-right: 6px;
-        transition: transform 0.3s;
+        display: inline-flex;
+        align-items: center;
+        transform-origin: center;
 
-        &:active {
-            transform: scale(1.2);
+        &.just-liked {
+            animation: zlLikeIconPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
-    }
-}
-
-.liked {
-    animation: bounce 0.5s;
-}
-
-@keyframes bounce {
-
-    0%,
-    100% {
-        transform: scale(1);
-    }
-
-    50% {
-        transform: scale(1.2);
     }
 }
 

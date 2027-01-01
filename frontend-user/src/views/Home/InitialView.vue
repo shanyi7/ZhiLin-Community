@@ -1,5 +1,8 @@
 <template>
   <div class="youth-layout">
+    <!-- 2027 元旦首周初次登录浮动暖色烟花祝福特效（过期自动失效，单次会话仅播 1 次） -->
+    <NewYearOverlay />
+
     <!-- 现代三栏青年社区布局：左频道导航 + 中共鸣流 + 右热议与创作者卡 -->
     <div class="three-col-grid">
       <div class="col-left">
@@ -142,6 +145,7 @@ import LeftNavRail from '@/components/common/LeftNavRail.vue'
 import PostList from '@/components/posts/PostList.vue'
 import PostInput from '@/components/posts/PostInput.vue'
 import CommunitySidebar from '@/components/common/CommunitySidebar.vue'
+import NewYearOverlay from '@/components/festival/NewYearOverlay.vue'
 import { getHotPosts, getAllPosts, getFollowedPosts, formatPost } from '@/api/post'
 import { searchUsers, followUser, unfollowUser } from '@/api/user'
 import { checkSession, createSession } from '@/api/chat'

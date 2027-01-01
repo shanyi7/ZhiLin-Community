@@ -49,6 +49,9 @@
         </div>
 
         <div class="post-content">
+          <div v-if="post.topic" class="detail-topic-row">
+            <TopicBadge :topic="post.topic" :is-guest="!userStore.isLoggedIn" />
+          </div>
           <p class="post-text"><RichTextContent :text="post.content" :emoji-size="22" /></p>
 
           <div
@@ -71,6 +74,7 @@
 
         <PostActions
           :post="post"
+          :is-guest="!userStore.isLoggedIn"
           @like="handlePostLike"
           @comment="focusComment"
           @star="handlePostStar"
@@ -117,6 +121,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Compass, LogIn, UserPlus } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
 import RichTextContent from '@/components/common/RichTextContent.vue'
+import TopicBadge from '@/components/common/TopicBadge.vue'
 import BrandMark from '@/components/common/BrandMark.vue'
 import PostActions from './PostActions.vue'
 import CommentSection from './CommentSection.vue'
@@ -571,6 +576,10 @@ onMounted(async () => {
   font-size: 12px;
   color: var(--zl-text-muted);
   margin-top: 2px;
+}
+
+.detail-topic-row {
+  margin-bottom: 10px;
 }
 
 .post-text {

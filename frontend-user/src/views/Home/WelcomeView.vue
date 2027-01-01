@@ -538,6 +538,7 @@ import PostList from '@/components/posts/PostList.vue'
 import CommunitySidebar from '@/components/common/CommunitySidebar.vue'
 import { useUserStore } from '@/stores/user'
 import { getHotPosts, getAllPosts, formatPost } from '@/api/post'
+import { getHotTopics } from '@/api/topic'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
 const router = useRouter()
@@ -674,14 +675,33 @@ const handlePlaneClick = () => {
   stepSpotlight(1)
 }
 
-const topics = [
+const topics = ref([
   { label: '全部', keyword: '' },
-  { label: '校园', keyword: '校园' },
-  { label: '打卡', keyword: '打卡' },
-  { label: '风景', keyword: '风景' },
-  { label: '日常', keyword: '日常' },
-  { label: '分享', keyword: '分享' }
-]
+  { label: '校园生活', keyword: '校园生活' },
+  { label: '日常趣事', keyword: '日常趣事' },
+  { label: '今日想法', keyword: '今日想法' },
+  { label: '节日瞬间', keyword: '节日瞬间' },
+  { label: '风景随拍', keyword: '风景随拍' }
+])
+
+const loadHeroTopics = async () => {
+  try {
+    const res = await getHotTopics(5)
+    if (Array.isArray(res?.data) && res.data.length > 0) {
+      topics.value = [
+        { label: '全部', keyword: '' },
+        ...res.data.map((t) => ({
+          label: t.name,
+          keyword: t.name,
+          topicId: t.topicId,
+          isPinned: !!t.isPinned
+        }))
+      ]
+    }
+  } catch {
+    // 保留默认热门话题兜底
+  }
+}
 
 // 独立固定数据源：顶部「拾刻 · 热议」便签本仅展示热议前 10 条，不受下方切换「最新发布」影响
 const spotlightList = computed(() => hotSpotlightPosts.value.slice(0, 10))
@@ -720,9 +740,10 @@ const filteredPosts = computed(() => {
   const kw = searchQuery.value.trim().toLowerCase()
   const topic = activeTopic.value.trim().toLowerCase()
   return posts.value.filter((p) => {
-    const text = `${p.content || ''} ${p.author || ''}`.toLowerCase()
+    const topicName = (p.topic?.name || '').toLowerCase()
+    const text = `${p.content || ''} ${p.author || ''} ${topicName}`.toLowerCase()
     const matchKw = !kw || text.includes(kw)
-    const matchTopic = !topic || text.includes(topic)
+    const matchTopic = !topic || topicName === topic || text.includes(topic)
     return matchKw && matchTopic
   })
 })
@@ -842,6 +863,7 @@ const goPostDetail = (postId) => {
 onMounted(() => {
   userStore.initFromLocalStorage()
   loadPosts(true)
+  loadHeroTopics()
 })
 
 onBeforeUnmount(() => {

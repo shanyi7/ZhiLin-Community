@@ -43,6 +43,12 @@ const routes = [
         meta: { title: '动态详情' }
     },
     {
+        path: '/topic/:id',
+        name: 'GuestTopicDetail',
+        component: () => import('@/views/Topic/TopicDetailView.vue'),
+        meta: { title: '话题讨论' }
+    },
+    {
         path: '/hub',
         redirect: '/hub/initial',
         component: () => import('@/views/HubView.vue'),
@@ -97,6 +103,24 @@ const routes = [
                 meta: {
                     requiresAuth: true,
                     title: '社区动态'
+                }
+            },
+            {
+                path: '/hub/topics',
+                name: 'TopicPlaza',
+                component: () => import('@/views/Topic/TopicPlazaView.vue'),
+                meta: {
+                    requiresAuth: true,
+                    title: '话题广场'
+                }
+            },
+            {
+                path: '/hub/topic/:id',
+                name: 'TopicDetail',
+                component: () => import('@/views/Topic/TopicDetailView.vue'),
+                meta: {
+                    requiresAuth: true,
+                    title: '话题讨论'
                 }
             },
             {

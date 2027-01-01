@@ -78,20 +78,36 @@
       </button>
     </nav>
 
-    <!-- 青年兴趣圈子快捷筛选（点击即检索同频内容） -->
-    <div class="circles-block">
-      <div class="circles-title">热门圈子</div>
-      <div class="circle-list">
+    <!-- 热门话题（动态聚合，点击进入独立话题页查看/参与讨论） -->
+    <div class="topics-block">
+      <div class="topics-head">
+        <span class="topics-title">热门话题</span>
         <button
-          v-for="tag in circles"
-          :key="tag.keyword"
           type="button"
-          class="circle-item"
-          :class="{ active: currentQuery === tag.keyword }"
-          @click="pickCircle(tag.keyword)"
+          class="topics-all-btn"
+          :class="{ active: activeKey === 'topics' }"
+          @click="goRoute('/hub/topics')"
         >
-          <span class="circle-hash" :style="{ color: tag.color }">#</span>
-          <span>{{ tag.label }}</span>
+          <span>全部</span>
+          <ChevronRight :size="13" :stroke-width="2.2" />
+        </button>
+      </div>
+      <div class="topic-list">
+        <button
+          v-for="(topic, idx) in hotTopics"
+          :key="topic.topicId"
+          type="button"
+          class="topic-item"
+          :class="{ active: activeTopicId === topic.topicId, pinned: topic.isPinned }"
+          @click="openTopic(topic.topicId)"
+        >
+          <span
+            class="topic-hash"
+            :style="{ color: topic.isPinned ? '#FF4D5A' : hashColor(idx) }"
+          >#</span>
+          <span class="topic-name">{{ topic.name }}</span>
+          <span v-if="topic.isPinned" class="topic-pin-tag">置顶</span>
+          <span v-else-if="topic.postCount > 0" class="topic-count">{{ topic.postCount }}</span>
         </button>
       </div>
     </div>
@@ -99,7 +115,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Compass,
@@ -108,27 +124,44 @@ import {
   MessageCircle,
   Bell,
   Megaphone,
-  User
+  User,
+  ChevronRight
 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
 import { useNotifyStore } from '@/stores/notify'
+import { getHotTopics } from '@/api/topic'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const notifyStore = useNotifyStore()
 
-const circles = [
-  { label: '校园生活', keyword: '校园', color: '#1677FF' },
-  { label: '风景随拍', keyword: '风景', color: '#0EA5E9' },
-  { label: '日常趣事', keyword: '日常', color: '#10B981' },
-  { label: '打卡分享', keyword: '打卡', color: '#FF4D5A' },
-  { label: '新鲜见闻', keyword: '分享', color: '#06B6D4' }
-]
+const HASH_PALETTE = ['#1677FF', '#0EA5E9', '#10B981', '#FF4D5A', '#F59E0B', '#06B6D4']
+const hotTopics = ref([])
 
-const currentQuery = computed(() =>
-  typeof route.query.q === 'string' ? route.query.q.trim() : ''
+const hashColor = (idx) => HASH_PALETTE[idx % HASH_PALETTE.length]
+
+const activeTopicId = computed(() =>
+  route.name === 'TopicDetail' ? Number(route.params.id) : null
 )
+
+const loadHotTopics = async () => {
+  try {
+    const res = await getHotTopics(6)
+    hotTopics.value = Array.isArray(res?.data) ? res.data : []
+  } catch {
+    hotTopics.value = []
+  }
+}
+
+onMounted(() => {
+  loadHotTopics()
+  window.addEventListener('zhiqu:topics-updated', loadHotTopics)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('zhiqu:topics-updated', loadHotTopics)
+})
 
 const otherUnread = computed(
   () =>
@@ -138,6 +171,8 @@ const otherUnread = computed(
 )
 
 const activeKey = computed(() => {
+  if (route.path === '/hub/topics') return 'topics'
+  if (route.path.startsWith('/hub/topic/')) return 'topic-detail'
   if (route.path.startsWith('/hub/news')) return 'news'
   if (route.path.startsWith('/hub/profile')) return 'profile'
   if (route.path.includes('/message/')) {
@@ -162,12 +197,8 @@ const goProfile = () => {
   router.push({ name: 'UserProfile', params: { chatNumber } })
 }
 
-const pickCircle = (keyword) => {
-  if (currentQuery.value === keyword) {
-    router.push({ name: 'HotPosts', query: {} })
-  } else {
-    router.push({ name: 'HotPosts', query: { q: keyword } })
-  }
+const openTopic = (topicId) => {
+  router.push(`/hub/topic/${topicId}`)
 }
 </script>
 
@@ -252,29 +283,56 @@ const pickCircle = (keyword) => {
   margin: 8px 10px;
 }
 
-.circles-block {
+.topics-block {
   padding: 4px 10px;
 }
 
-.circles-title {
+.topics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.topics-title {
   font-size: 12px;
   font-weight: 700;
   color: var(--zl-text-muted);
   letter-spacing: 0.06em;
-  margin-bottom: 10px;
 }
 
-.circle-list {
+.topics-all-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--zl-text-muted);
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.topics-all-btn:hover,
+.topics-all-btn.active {
+  color: var(--zl-blue);
+  background: var(--zl-blue-soft);
+}
+
+.topic-list {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
-.circle-item {
+.topic-item {
   border: none;
   background: transparent;
   padding: 6px 10px;
-  border-radius: 4px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -286,19 +344,55 @@ const pickCircle = (keyword) => {
   transition: background-color 0.15s, color 0.15s;
 }
 
-.circle-item:hover {
+.topic-item:hover {
   background: var(--zl-bg-subtle);
   color: var(--zl-text-primary);
 }
 
-.circle-item.active {
+.topic-item.active {
   background: var(--zl-blue-soft);
   color: var(--zl-blue);
   font-weight: 700;
 }
 
-.circle-hash {
+.topic-hash {
   font-weight: 800;
   font-size: 14px;
+  flex-shrink: 0;
+}
+
+.topic-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topic-count {
+  font-family: var(--zl-font-latin);
+  font-size: 11.5px;
+  color: var(--zl-text-muted);
+  flex-shrink: 0;
+}
+
+.topic-item.active .topic-count {
+  color: var(--zl-blue);
+}
+
+.topic-pin-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--zl-coral);
+  background: rgba(255, 77, 90, 0.1);
+  padding: 1px 5px;
+  border-radius: 4px;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.topic-item.active .topic-pin-tag {
+  background: #ffffff;
+  color: var(--zl-coral);
 }
 </style>

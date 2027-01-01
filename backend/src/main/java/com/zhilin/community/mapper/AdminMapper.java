@@ -36,6 +36,8 @@ public interface AdminMapper {
 
     int deleteUserDeclarations(@Param("userId") Integer userId);
 
+    int reassignUserTopics(@Param("userId") Integer userId, @Param("newCreatorId") Integer newCreatorId);
+
     int deleteUserInformation(@Param("userId") Integer userId);
 
     int deleteUserById(@Param("userId") Integer userId);
@@ -95,6 +97,8 @@ public interface AdminMapper {
     int deletePostNotifications(@Param("postId") Integer postId);
 
     int deletePostById(@Param("postId") Integer postId);
+
+    int syncTopicPostCounts();
 
     // ===== 评论与回复管理 =====
     Map<String, Object> selectCommentMeta(@Param("commentId") Integer commentId);

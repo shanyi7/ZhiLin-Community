@@ -402,6 +402,49 @@ CREATE TABLE `users` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `topics`
+--
+
+DROP TABLE IF EXISTS `topics`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `topics` (
+  `topic_id` int NOT NULL AUTO_INCREMENT COMMENT '话题ID',
+  `name` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '话题名称（不含#号）',
+  `description` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '话题简介/引导语',
+  `creator_id` int NOT NULL COMMENT '发起人用户ID',
+  `post_count` int unsigned NOT NULL DEFAULT '0' COMMENT '话题讨论帖数',
+  `view_count` int unsigned NOT NULL DEFAULT '0' COMMENT '话题浏览量',
+  `is_official` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否官方推荐话题',
+  `is_pinned` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否置顶话题',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`topic_id`),
+  UNIQUE KEY `uk_topic_name` (`name`),
+  KEY `idx_topic_hot` (`is_pinned` DESC, `post_count` DESC, `view_count` DESC),
+  KEY `fk_topics_creator` (`creator_id`),
+  CONSTRAINT `fk_topics_creator` FOREIGN KEY (`creator_id`) REFERENCES `users` (`user_id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='社区话题表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `post_topics`
+--
+
+DROP TABLE IF EXISTS `post_topics`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `post_topics` (
+  `post_id` int NOT NULL COMMENT '帖子ID',
+  `topic_id` int NOT NULL COMMENT '话题ID',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '关联时间',
+  PRIMARY KEY (`post_id`, `topic_id`),
+  KEY `idx_pt_topic` (`topic_id`, `post_id`),
+  CONSTRAINT `fk_post_topics_post` FOREIGN KEY (`post_id`) REFERENCES `posts` (`post_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_post_topics_topic` FOREIGN KEY (`topic_id`) REFERENCES `topics` (`topic_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='帖子与话题关联表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Dumping routines for database 'community'
 --
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

@@ -132,4 +132,19 @@ class LoginCheckInterceptorTest {
 
         verify(presenceService, never()).touchPresence(any());
     }
+
+    @Test
+    void preHandle_AllowsPublicGetTopicsButRequiresAuthForCreate() throws Exception {
+        assertThat(interceptor.preHandle(new MockHttpServletRequest("GET", "/topics/hot"),
+                new MockHttpServletResponse(), new Object())).isTrue();
+        assertThat(interceptor.preHandle(new MockHttpServletRequest("GET", "/topics/1"),
+                new MockHttpServletResponse(), new Object())).isTrue();
+        assertThat(interceptor.preHandle(new MockHttpServletRequest("GET", "/topics/1/posts"),
+                new MockHttpServletResponse(), new Object())).isTrue();
+
+        MockHttpServletResponse createRes = new MockHttpServletResponse();
+        assertThat(interceptor.preHandle(new MockHttpServletRequest("POST", "/topics"),
+                createRes, new Object())).isFalse();
+        assertThat(createRes.getStatus()).isEqualTo(401);
+    }
 }

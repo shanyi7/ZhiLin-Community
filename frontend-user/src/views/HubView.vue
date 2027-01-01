@@ -132,6 +132,7 @@
           <button class="drawer-link" @click="navigateDrawer('/hub/initial/hot')">发现广场</button>
           <button class="drawer-link" @click="navigateDrawer('/hub/initial/recommend')">最新动态</button>
           <button class="drawer-link" @click="navigateDrawer('/hub/dynamics')">我的关注</button>
+          <button class="drawer-link" @click="navigateDrawer('/hub/topics')">热门话题</button>
           <button class="drawer-link" @click="navigateDrawer('/hub/news')">社区公告</button>
           <button class="drawer-link" @click="MessageCommand('whisper'); mobileDrawerOpen = false">私信聊天</button>
           <button class="drawer-link" @click="handleCommand('profile'); mobileDrawerOpen = false">个人主页</button>
@@ -167,6 +168,7 @@ import BrandMark from '@/components/common/BrandMark.vue'
 import { useUserStore } from '@/stores/user'
 import { useNotifyStore } from '@/stores/notify'
 import { logout as logoutApi, updatePresence } from '@/api/auth'
+import { clearFestivalSessionFlags } from '@/config/festival'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
 
 const userStore = useUserStore()
@@ -309,6 +311,7 @@ const logout = async () => {
     }
     userStore.resetUser()
     notifyStore.reset()
+    clearFestivalSessionFlags()
     ElMessage.success('已退出登录')
     router.push('/user/login')
   } catch {

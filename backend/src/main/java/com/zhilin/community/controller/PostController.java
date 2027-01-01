@@ -11,6 +11,7 @@ import com.zhilin.community.service.AdminService;
 import com.zhilin.community.service.CommentsService;
 import com.zhilin.community.service.DynamicService;
 import com.zhilin.community.service.PostService;
+import com.zhilin.community.service.TopicService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -35,6 +36,7 @@ public class PostController {
     private final DynamicService dynamicService;
     private final CommentsService commentsService;
     private final AdminService adminService;
+    private final TopicService topicService;
 
     @GetMapping("/all")
     public Result getAllPosts(
@@ -98,13 +100,19 @@ public class PostController {
     public Result getPost(@CurrentUser(required = false) AuthUser currentUser, @PathVariable Integer postId) {
         Integer viewerId = currentUser != null ? currentUser.userId() : null;
         PostResponse response = postService.selectPostById(postId, viewerId);
-        return response != null ? Result.success(response) : Result.error("帖子不存在");
+        if (response != null) {
+            topicService.enrichPost(response, viewerId);
+            return Result.success(response);
+        }
+        return Result.error("帖子不存在");
     }
 
     @PostMapping(value = {"/create", "/create/{userId}"}, consumes = "multipart/form-data")
     public Result createPost(@CurrentUser AuthUser currentUser,
                              @RequestParam("content") String content,
                              @RequestParam(value = "images", required = false) List<MultipartFile> images,
+                             @RequestParam(value = "topicId", required = false) Integer topicId,
+                             @RequestParam(value = "topicName", required = false) String topicName,
                              @PathVariable(value = "userId", required = false) Integer ignoredUserId) throws IOException {
         if (!StringUtils.hasText(content) && (images == null || images.isEmpty())) {
             return Result.error("帖子内容与图片不能同时为空");
@@ -113,7 +121,13 @@ public class PostController {
             return Result.error("帖子内容不能超过5000个字符");
         }
         // 防水平越权：发帖者强制取自 JWT 身份
-        PostResponse response = dynamicService.createPost(content != null ? content : "", images, currentUser.userId());
+        PostResponse response = dynamicService.createPost(
+                content != null ? content : "",
+                images,
+                currentUser.userId(),
+                topicId,
+                topicName
+        );
         return Result.success(response);
     }
 

@@ -151,8 +151,10 @@ public class AdminService {
         adminMapper.deleteUserChatMessages(targetUserId);
         adminMapper.deleteUserChatSessions(targetUserId);
         adminMapper.deleteUserDeclarations(targetUserId);
+        adminMapper.reassignUserTopics(targetUserId, operatorId);
         adminMapper.deleteUserInformation(targetUserId);
         adminMapper.deleteUserById(targetUserId);
+        adminMapper.syncTopicPostCounts();
 
         tokenRevocationService.revokeAllUserTokens(targetUserId);
         redisTemplate.delete("presence:user:" + targetUserId);
@@ -244,6 +246,7 @@ public class AdminService {
         if (deleted == 0) {
             throw new BusinessException("NOT_FOUND", "帖子不存在或已被删除");
         }
+        adminMapper.syncTopicPostCounts();
     }
 
     @Transactional
@@ -257,6 +260,9 @@ public class AdminService {
             adminMapper.deletePostLikes(postId);
             adminMapper.deletePostNotifications(postId);
             count += adminMapper.deletePostById(postId);
+        }
+        if (count > 0) {
+            adminMapper.syncTopicPostCounts();
         }
         return count;
     }

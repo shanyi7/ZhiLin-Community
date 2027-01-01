@@ -69,6 +69,10 @@
         DELETE FROM declarations WHERE author_id = #{userId}
     </delete>
 
+    <update id="reassignUserTopics">
+        UPDATE topics SET creator_id = #{newCreatorId} WHERE creator_id = #{userId}
+    </update>
+
     <delete id="deleteUserInformation">
         DELETE FROM information WHERE user_id = #{userId}
     </delete>
@@ -224,6 +228,16 @@
     <delete id="deletePostById">
         DELETE FROM posts WHERE post_id = #{postId}
     </delete>
+
+    <update id="syncTopicPostCounts">
+        UPDATE topics t
+        LEFT JOIN (
+            SELECT topic_id, COUNT(*) AS cnt
+            FROM post_topics
+            GROUP BY topic_id
+        ) pt ON pt.topic_id = t.topic_id
+        SET t.post_count = COALESCE(pt.cnt, 0)
+    </update>
 
     <!-- 评论与回复删除 -->
     <select id="selectCommentMeta" resultType="map">

@@ -37,10 +37,13 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
             "/posts/all",
             "/posts/comments",
             "/comments/replies",
-            "/notify/declare"
+            "/notify/declare",
+            "/topics",
+            "/topics/hot"
     );
 
     private static final Pattern PUBLIC_POST_DETAIL_PATTERN = Pattern.compile("^/posts/\\d+$");
+    private static final Pattern PUBLIC_TOPIC_DETAIL_PATTERN = Pattern.compile("^/topics/\\d+(/posts)?$");
 
     private final ObjectMapper objectMapper;
     private final TokenRevocationService tokenRevocationService;
@@ -124,7 +127,9 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
         if (!HttpMethod.GET.matches(method)) {
             return false;
         }
-        return PUBLIC_GET_EXACT_PATHS.contains(uri) || PUBLIC_POST_DETAIL_PATTERN.matcher(uri).matches();
+        return PUBLIC_GET_EXACT_PATHS.contains(uri)
+                || PUBLIC_POST_DETAIL_PATTERN.matcher(uri).matches()
+                || PUBLIC_TOPIC_DETAIL_PATTERN.matcher(uri).matches();
     }
 
     private boolean isAdminOnlyPath(String uri) {

@@ -29,4 +29,12 @@ public class PostResponse {
     private Long followers;
     private Boolean isFollowing;
 
+    /** 所属主话题（可为 null） */
+    private TopicVO topic;
+
+    /** 好友点赞提醒（当前登录用户关注的人，互关好友优先，最多展示 2 位） */
+    private List<FriendLikerVO> friendLikers;
+
+    /** 好友点赞总人数 */
+    private Integer friendLikeCount;
 }

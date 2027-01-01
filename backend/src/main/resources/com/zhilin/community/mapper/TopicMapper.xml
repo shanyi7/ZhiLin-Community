@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhilin.community.mapper.TopicMapper">
+
+    <resultMap id="topicVOMap" type="com.zhilin.community.pojo.response.TopicVO">
+        <id property="topicId" column="topic_id"/>
+        <result property="name" column="name"/>
+        <result property="description" column="description"/>
+        <result property="creatorId" column="creator_id"/>
+        <result property="creatorNickname" column="creator_nickname"/>
+        <result property="creatorAvatar" column="creator_avatar"/>
+        <result property="creatorChatNumber" column="creator_chat_number"/>
+        <result property="postCount" column="live_post_count"/>
+        <result property="viewCount" column="view_count"/>
+        <result property="isOfficial" column="is_official"/>
+        <result property="isPinned" column="is_pinned"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <resultMap id="topicPostResponseMap" type="PostResponse">
+        <id property="postId" column="post_id"/>
+        <result property="content" column="content"/>
+        <result property="releaseDate" column="release_date"/>
+        <result property="likes" column="likes"/>
+        <result property="liked" column="liked"/>
+        <result property="comments" column="comments"/>
+        <result property="stars" column="stars"/>
+        <result property="stared" column="stared"/>
+        <result property="userId" column="user_id"/>
+        <result property="chatNumber" column="chat_number"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarUrl" column="avatar_url"/>
+        <result property="briefing" column="briefing"/>
+        <result property="following" column="following"/>
+        <result property="followers" column="followers"/>
+        <result property="isFollowing" column="isFollowing"/>
+        <result property="images" column="images"
+                typeHandler="com.zhilin.community.handler.JsonArrayTypeHandler"/>
+    </resultMap>
+
+    <sql id="topicSelectCols">
+        t.topic_id,
+        t.name,
+        t.description,
+        t.creator_id,
+        CASE WHEN t.is_official = 1 THEN '知趣官方' ELSE COALESCE(i.nickname, '知趣用户') END AS creator_nickname,
+        CASE WHEN t.is_official = 1 THEN NULL ELSE i.avatar_url END AS creator_avatar,
+        CASE WHEN t.is_official = 1 THEN NULL ELSE u.chat_number END AS creator_chat_number,
+        (SELECT COUNT(*) FROM post_topics pt WHERE pt.topic_id = t.topic_id) AS live_post_count,
+        t.view_count,
+        t.is_official,
+        t.is_pinned,
+        t.create_time
+    </sql>
+
+    <select id="selectHotTopics" resultMap="topicVOMap">
+        SELECT <include refid="topicSelectCols"/>
+        FROM topics t
+        LEFT JOIN information i ON i.user_id = t.creator_id
+        LEFT JOIN users u ON u.user_id = t.creator_id
+        ORDER BY t.is_pinned DESC, live_post_count DESC, t.view_count DESC, t.topic_id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectTopics" resultMap="topicVOMap">
+        SELECT <include refid="topicSelectCols"/>
+        FROM topics t
+        LEFT JOIN information i ON i.user_id = t.creator_id
+        LEFT JOIN users u ON u.user_id = t.creator_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (t.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR t.description LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY t.is_pinned DESC, live_post_count DESC, t.view_count DESC, t.create_time DESC
+    </select>
+
+    <select id="selectTopicById" resultMap="topicVOMap">
+        SELECT <include refid="topicSelectCols"/>
+        FROM topics t
+        LEFT JOIN information i ON i.user_id = t.creator_id
+        LEFT JOIN users u ON u.user_id = t.creator_id
+        WHERE t.topic_id = #{topicId}
+        LIMIT 1
+    </select>
+
+    <select id="selectTopicByName" resultMap="topicVOMap">
+        SELECT <include refid="topicSelectCols"/>
+        FROM topics t
+        LEFT JOIN information i ON i.user_id = t.creator_id
+        LEFT JOIN users u ON u.user_id = t.creator_id
+        WHERE t.name = #{name}
+        LIMIT 1
+    </select>
+
+    <insert id="insertTopic" parameterType="com.zhilin.community.pojo.database.Topic"
+            useGeneratedKeys="true" keyProperty="topicId">
+        INSERT INTO topics(name, description, creator_id, post_count, view_count, is_official, is_pinned, create_time)
+        VALUES(#{name}, #{description}, #{creatorId}, #{postCount}, #{viewCount}, #{isOfficial}, #{isPinned}, #{createTime})
+    </insert>
+
+    <update id="incrementViewCount">
+        UPDATE topics
+        SET view_count = view_count + 1
+        WHERE topic_id = #{topicId}
+    </update>
+
+    <insert id="bindPostTopic">
+        INSERT IGNORE INTO post_topics(post_id, topic_id)
+        VALUES(#{postId}, #{topicId})
+    </insert>
+
+    <update id="recalculateTopicPostCount">
+        UPDATE topics
+        SET post_count = (SELECT COUNT(*) FROM post_topics WHERE topic_id = #{topicId})
+        WHERE topic_id = #{topicId}
+    </update>
+
+    <update id="recalculateAllTopicPostCounts">
+        UPDATE topics t
+        LEFT JOIN (
+            SELECT topic_id, COUNT(*) AS cnt
+            FROM post_topics
+            GROUP BY topic_id
+        ) pt ON pt.topic_id = t.topic_id
+        SET t.post_count = COALESCE(pt.cnt, 0)
+    </update>
+
+    <select id="selectTopicsByPostIds" resultType="com.zhilin.community.pojo.response.PostTopicItem">
+        SELECT
+            pt.post_id AS postId,
+            t.topic_id AS topicId,
+            t.name AS name,
+            t.is_official AS isOfficial,
+            t.is_pinned AS isPinned
+        FROM post_topics pt
+        INNER JOIN topics t ON t.topic_id = pt.topic_id
+        WHERE pt.post_id IN
+        <foreach collection="postIds" item="pid" open="(" separator="," close=")">
+            #{pid}
+        </foreach>
+        ORDER BY pt.create_time ASC, t.topic_id ASC
+    </select>
+
+    <select id="selectPostsByTopicId" resultMap="topicPostResponseMap">
+        SELECT
+            posts.*,
+            users.chat_number,
+            info.nickname,
+            info.avatar_url,
+            info.briefing,
+            info.following,
+            info.followers,
+            EXISTS (
+                SELECT 1 FROM userfollows
+                WHERE followed_id = posts.user_id
+                <if test="viewerId != null">
+                    AND follower_id = #{viewerId}
+                </if>
+                <if test="viewerId == null">
+                    AND 1 = 0
+                </if>
+            ) AS isFollowing,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM likes
+                    WHERE target_id = posts.post_id
+                      AND target_type = 'post'
+                      AND user_id = #{viewerId}
+                )
+            END AS liked,
+            CASE
+                WHEN #{viewerId} IS NULL THEN 'false'
+                ELSE EXISTS (
+                    SELECT 1 FROM stars
+                    WHERE post_id = posts.post_id
+                      AND user_id = #{viewerId}
+                )
+            END AS stared,
+            (posts.likes * 2 + posts.comments + posts.stars * 3) AS hot_score
+        FROM post_topics pt
+        INNER JOIN posts ON posts.post_id = pt.post_id
+        INNER JOIN users ON posts.user_id = users.user_id
+        INNER JOIN information info ON posts.user_id = info.user_id
+        WHERE pt.topic_id = #{topicId}
+        <choose>
+            <when test="sort == 'latest'">
+                ORDER BY posts.release_date DESC, posts.post_id DESC
+            </when>
+            <otherwise>
+                ORDER BY hot_score DESC, posts.release_date DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectFriendLikesByPostIds" resultType="com.zhilin.community.pojo.response.PostFriendLikeItem">
+        SELECT
+            l.target_id AS postId,
+            l.user_id AS userId,
+            u.chat_number AS chatNumber,
+            i.nickname AS nickname,
+            i.avatar_url AS avatarUrl,
+            CASE WHEN uf_back.follower_id IS NOT NULL THEN TRUE ELSE FALSE END AS isMutual
+        FROM likes l
+        INNER JOIN userfollows uf
+            ON uf.follower_id = #{viewerId}
+           AND uf.followed_id = l.user_id
+        INNER JOIN users u ON u.user_id = l.user_id
+        INNER JOIN information i ON i.user_id = l.user_id
+        LEFT JOIN userfollows uf_back
+            ON uf_back.follower_id = l.user_id
+           AND uf_back.followed_id = #{viewerId}
+        WHERE l.target_type = 'post'
+          AND l.user_id != #{viewerId}
+          AND l.target_id IN
+        <foreach collection="postIds" item="pid" open="(" separator="," close=")">
+            #{pid}
+        </foreach>
+        ORDER BY (uf_back.follower_id IS NOT NULL) DESC, l.create_time DESC, l.like_id DESC
+    </select>
+
+</mapper>

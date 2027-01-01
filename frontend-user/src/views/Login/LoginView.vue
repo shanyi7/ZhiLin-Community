@@ -72,6 +72,7 @@ import { ElMessage } from 'element-plus'
 import AuthShell from '@/components/common/AuthShell.vue'
 import { login, updatePresence } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
+import { clearFestivalSessionFlags } from '@/config/festival'
 
 const route = useRoute()
 const router = useRouter()
@@ -116,6 +117,7 @@ const submitForm = async () => {
     })
 
     if (res.code === 1) {
+      clearFestivalSessionFlags()
       userStore.setAuth(res.data.token, res.data.userInfo)
       try {
         await updatePresence(res.data.userInfo.userId, true)

@@ -87,8 +87,28 @@
           </div>
         </div>
 
+        <div v-if="post.topic" class="post-topic-row">
+          <TopicBadge :topic="post.topic" :is-guest="isGuest" />
+        </div>
+
         <div class="text-block" @click="openDetail(post.id)">
-          <p class="post-text"><RichTextContent :text="post.content" :emoji-size="21" /></p>
+          <p
+            :ref="(el) => setTextRef(post.id, el)"
+            class="post-text"
+            :class="{ 'is-clamped': !expandedMap[post.id] }"
+          >
+            <RichTextContent :text="post.content" :emoji-size="21" />
+          </p>
+          <button
+            v-if="overflowMap[post.id]"
+            type="button"
+            class="expand-toggle-btn"
+            @click.stop="toggleExpand(post.id)"
+          >
+            <span>{{ expandedMap[post.id] ? '收起' : '展开全文' }}</span>
+            <ChevronUp v-if="expandedMap[post.id]" :size="14" :stroke-width="2.1" />
+            <ChevronDown v-else :size="14" :stroke-width="2.1" />
+          </button>
         </div>
 
         <div
@@ -115,6 +135,7 @@
 
         <PostActions
           :post="post"
+          :is-guest="isGuest"
           @like="handlePostLike(post)"
           @comment="toggleCommentPanel(post.id)"
           @star="handlePostStar(post)"
@@ -142,12 +163,14 @@
 </template>
 
 <script setup>
-import { ref, watch, computed } from 'vue'
+import { ref, reactive, watch, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MoreFilled, Delete } from '@element-plus/icons-vue'
 import { WarningOutlined } from '@ant-design/icons-vue'
+import { ChevronDown, ChevronUp } from 'lucide-vue-next'
 import RichTextContent from '@/components/common/RichTextContent.vue'
+import TopicBadge from '@/components/common/TopicBadge.vue'
 import UserProfileCard from './UserProfileCard.vue'
 import PostActions from './PostActions.vue'
 import CommentSection from './CommentSection.vue'
@@ -162,6 +185,7 @@ import {
   toggleStar,
   deletePost
 } from '@/api/post'
+import { notifyTopicsChanged } from '@/api/topic'
 import { followUser, unfollowUser, getSessionUser } from '@/api/user'
 import { checkSession, createSession } from '@/api/chat'
 import defaultAvatar from '@/assets/images/avatar/default.jpg'
@@ -182,6 +206,61 @@ const followedPosts = ref([])
 const activePostId = ref(null)
 const isCommentPanelOpen = ref(false)
 
+// 长文 5 行折叠与溢出检测状态
+const textElMap = new Map()
+const overflowMap = reactive({})
+const expandedMap = reactive({})
+let resizeTimer = null
+
+const setTextRef = (postId, el) => {
+  if (el) {
+    textElMap.set(postId, el)
+  } else {
+    textElMap.delete(postId)
+  }
+}
+
+const measureOverflows = () => {
+  for (const post of followedPosts.value) {
+    const el = textElMap.get(post.id)
+    if (!el) continue
+    if (expandedMap[post.id]) {
+      overflowMap[post.id] = true
+    } else {
+      overflowMap[post.id] = el.scrollHeight > el.clientHeight + 2
+    }
+  }
+}
+
+const scheduleMeasure = () => {
+  nextTick(() => {
+    if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+      window.requestAnimationFrame(measureOverflows)
+    } else {
+      measureOverflows()
+    }
+  })
+}
+
+const handleWindowResize = () => {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(measureOverflows, 150)
+}
+
+const toggleExpand = (postId) => {
+  expandedMap[postId] = !expandedMap[postId]
+}
+
+onMounted(() => {
+  scheduleMeasure()
+  window.addEventListener('resize', handleWindowResize)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(resizeTimer)
+  window.removeEventListener('resize', handleWindowResize)
+})
+
 const currentUser = computed(() => ({
   id: userStore.userInfo.userId,
   name: userStore.displayName,
@@ -193,8 +272,16 @@ watch(
   () => props.posts,
   (newVal) => {
     followedPosts.value = Array.isArray(newVal) ? newVal : []
+    const validIds = new Set(followedPosts.value.map((p) => p.id))
+    Object.keys(overflowMap).forEach((k) => {
+      if (!validIds.has(Number(k)) && !validIds.has(k)) delete overflowMap[k]
+    })
+    Object.keys(expandedMap).forEach((k) => {
+      if (!validIds.has(Number(k)) && !validIds.has(k)) delete expandedMap[k]
+    })
+    scheduleMeasure()
   },
-  { immediate: true }
+  { immediate: true, deep: false }
 )
 
 const imageGridClass = (count) => {
@@ -443,6 +530,7 @@ const handleDeletePost = async (post) => {
     if (res?.code === 1) {
       followedPosts.value = followedPosts.value.filter((p) => p.id !== post.id)
       emit('post-deleted', post.id)
+      notifyTopicsChanged()
       ElMessage.success('已删除')
     } else {
       ElMessage.error(res?.msg || '删除失败')
@@ -620,6 +708,10 @@ const handleError = (err, defaultMsg) => {
   margin-right: 6px;
 }
 
+.post-topic-row {
+  margin-bottom: 6px;
+}
+
 .text-block {
   cursor: pointer;
 }
@@ -633,6 +725,35 @@ const handleError = (err, defaultMsg) => {
   color: var(--zl-text-body);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.post-text.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.expand-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 6px;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border: none;
+  background: transparent;
+  color: var(--zl-blue);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.expand-toggle-btn:hover {
+  background: var(--zl-blue-soft);
+  color: var(--zl-blue-hover);
 }
 
 .post-images {

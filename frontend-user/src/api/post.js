@@ -18,7 +18,10 @@ export const formatPost = (post) => ({
   commentsLoaded: false,
   loadingComments: false,
   liked: !!post.liked,
-  stared: !!post.stared
+  stared: !!post.stared,
+  topic: post.topic || null,
+  friendLikers: Array.isArray(post.friendLikers) ? post.friendLikers : [],
+  friendLikeCount: post.friendLikeCount || 0
 })
 
 export const getFollowedPosts = (params) => axios.get('/posts/followed', { params })
